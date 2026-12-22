@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { pinLength } from './src/pin-rule.ts'
 
-const dir = '.handover/phase-02/'
+const dir = '.handover/phase-03/'
 mkdirSync(dir,{recursive:true})
 const fixture = '0' + String(randomInt(1000)).padStart(3,'0')
 process.env.TEST_FIXTURE = fixture
@@ -16,7 +16,7 @@ const built = await preview({preview:{host:'127.0.0.1',port:4190}})
 const browser = await chromium.launch({channel:'chrome'})
 const errors = []
 try {
-  for (const [width,height,prod,reduce=false] of [[390,844,false],[1440,900,false],[360,800,false,true],[844,390,false],[1920,1080,false],[1440,900,true]]) {
+  for (const [width,height,prod,reduce=false] of [[390,844,false],[1440,900,false],[360,800,false,true],[844,390,false],[1920,1080,false],[1366,768,false],[768,1024,false],[1440,900,true]]) {
     const mobile = width < 900
     const record = process.env.RECORD && !prod && [390,1440].includes(width)
     const url = (prod ? built : dev).resolvedUrls.local[0]
@@ -112,20 +112,90 @@ try {
         console.log(width,'minimum paper clearance',clearance,'fps',Math.round((samples.length-1)*1000/(samples.at(-1)[0]-samples[0][0])))
         assert(clearance>=0)
       }
-      await page.mouse.dblclick(width/2,height/2)
-      assert(await ready.isVisible())
+      const reading=page.locator('[data-stage=reading] .spread')
+      const waitRead=async()=>reading.waitFor()
+      const current=async()=>Number(await reading.locator('article').first().getAttribute('data-page'))
+      const step=[844,1366,1440,1920].includes(width)?2:1
+      await page.waitForTimeout(700)
+      await shot('closed-book')
+      if(width===1440) await page.keyboard.press('Space')
+      else if(mobile) await ready.tap()
+      else await page.keyboard.press('Enter')
+      if(!reduce){
+        await shot('cover')
+        await page.waitForTimeout(600)
+        await shot('book-opening')
+      }
+      await waitRead()
+      assert.equal(await current(),1)
+      assert(await page.getByRole('button',{name:'Trang trước'}).isDisabled())
+      await shot('first')
+      await page.keyboard.press('ArrowLeft')
+      assert.equal(await current(),1)
+      await reading.locator('.right').click()
+      if(!reduce){
+        await page.keyboard.press('ArrowRight')
+        await shot('turn')
+      }
+      await waitRead()
+      assert.equal(await current(),1+step)
+      if(width===390){
+        await page.setViewportSize({width:844,height:390})
+        await page.locator('.double [data-page="2"]').waitFor()
+        await page.setViewportSize({width,height})
+        await page.locator('.book:not(.double) [data-page="2"]').waitFor()
+      }
+      await page.keyboard.press('ArrowLeft')
+      await waitRead()
+      assert.equal(await current(),1)
+      const bounds=await reading.boundingBox()
+      await page.mouse.move(bounds.x+bounds.width*.8,height/2)
+      await page.mouse.down()
+      await page.mouse.move(bounds.x+bounds.width*.2,height/2,{steps:6})
+      await page.mouse.up()
+      await waitRead()
+      assert.equal(await current(),1+step)
+      for(let n=1+step;n<=6;n+=step){
+        assert.equal(await current(),n)
+        assert(await reading.locator('article').evaluateAll(els=>els.every(el=>{
+          const r=el.getBoundingClientRect()
+          return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight &&
+            el.querySelector('.prose').getBoundingClientRect().bottom<el.querySelector('footer').getBoundingClientRect().top
+        })))
+        if(n+step<=6){
+          await page.getByRole('button',{name:'Trang sau'}).click()
+          await waitRead()
+        }
+      }
+      await shot('last')
+      await page.keyboard.press('ArrowRight')
+      assert.equal(await current(),7-step)
+      await page.keyboard.press('Escape')
+      await ready.waitFor()
+      await ready.click()
+      await waitRead()
+      await page.keyboard.press('ArrowRight')
       await page.keyboard.press('r')
       assert(await focused(seal))
       if(record){
         const demo=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,
           recordVideo:{dir,size:{width,height}}})
         await demo.goto(url)
+        await demo.locator('#seal').waitFor()
         await demo.waitForTimeout(750)
         await demo.locator('#seal').click()
         await demo.waitForTimeout(700)
         await demo.locator('input').fill(fixture)
         await demo.locator('[data-stage=letter-ready]').waitFor({timeout:12000})
         await demo.waitForTimeout(1000)
+        await demo.locator('.note').click()
+        await demo.locator('[data-stage=reading]').waitFor()
+        for(let n=step;n<6;n+=step){
+          await demo.waitForTimeout(1100)
+          await demo.locator('.spread>.right').click()
+          await demo.locator('[data-stage=reading]').waitFor()
+        }
+        await demo.waitForTimeout(1600)
         const video=demo.video()
         await demo.close()
         await video.saveAs(dir+width+'.webm')

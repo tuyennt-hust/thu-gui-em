@@ -29,8 +29,8 @@ small {display:block;margin-top:1.3cqw;font-size:1.65cqw}
   .ink {display:none}
 }
 @media (max-aspect-ratio: 7/10) {
-  main::before {background-position:92% center;filter:blur(10px) brightness(.54)}
-  .desk {mask-image:linear-gradient(transparent,#000 14% 91%,transparent)}
+  main::before {background-position:100% center;filter:blur(20px) brightness(.55)}
+  .desk {mask-image:linear-gradient(transparent,#000 22% 91%,transparent)}
 }
 @media (min-aspect-ratio: 8/5) {
   .desk {width:160dvh;mask-image:linear-gradient(90deg,transparent,#000 5% 97%,transparent)}

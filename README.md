@@ -2,6 +2,12 @@
 
 A Vietnamese Christmas letter prototype built with TypeScript, GSAP, CSS and Vite. Activate the wax seal by touch, mouse or keyboard to enter a four-digit test PIN. After validation, a six-second sequence lifts the seal, opens the flap and reveals a title sheet. Reduced motion skips directly to the sheet. Press R during or after the sequence in development to reset.
 
+## Reading the book
+
+Activate the title sheet with a tap, click, Enter or Space. Turn pages by tapping the left or right side, swiping horizontally, using the arrow keys or selecting the navigation buttons. Select **Gấp thư** or press Escape to return to the title sheet. Pages never advance on their own.
+
+The six Vietnamese samples live in `src/pages.ts`. The reader uses a single page in portrait and paired pages on wide displays. The current logical page survives orientation changes.
+
 ## Local setup
 
 Use Node.js 24, npm and Google Chrome for browser tests.
@@ -22,7 +28,7 @@ The development server reads the PIN from the ignored plain-text file `private/t
 | `npm test` | After building, run desktop and mobile Playwright checks in Chrome using a temporary PIN |
 | `npm run preview` | Preview the build locally at `/thu-gui-em/` |
 
-Vite serves the local photograph separately during development and preview. Canvas layers sample the photograph in memory. The build contains no photograph or personal letter. Tests write screenshots to `.handover/phase-02/`. To record desktop and mobile WebM demos in PowerShell, run the following after building.
+Vite serves the local photograph separately during development and preview. Canvas layers sample the photograph in memory. The build contains no photograph or personal letter. Tests write screenshots to `.handover/phase-03/`. To record desktop and mobile WebM demos in PowerShell, run the following after building.
 
 ```powershell
 $env:PLAYWRIGHT_BROWSERS_PATH = "$PWD/node_modules/.pw"
@@ -31,4 +37,4 @@ $env:RECORD = '1'
 npm test
 ```
 
-The `letter:stage` window event exposes the current stage name through `detail`. No audio is loaded.
+The `letter:stage` window event exposes the current stage name through `detail`. The reader also emits `letter:book-opening`, `letter:page-turning` and `letter:book-closing` with a one-based `detail.page`. No audio is loaded.

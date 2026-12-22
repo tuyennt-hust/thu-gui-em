@@ -1,0 +1,185 @@
+import { gsap } from 'gsap'
+import { pages } from './pages'
+import './book.css'
+
+export type BookStage = 'book-opening'|'reading'|'page-turning'|'book-closing'|'letter-ready'
+
+function page(index:number, side:string) {
+  const content=pages[index]
+  const el=document.createElement('article')
+  el.className='leaf '+side
+  el.dataset.page=String(index+1)
+  el.innerHTML='<h2></h2><div class="prose"></div><footer></footer>'
+  el.querySelector('h2')!.textContent=content.heading
+  const prose=el.querySelector('.prose')!
+  for(const text of content.paragraphs) {
+    const p=document.createElement('p')
+    p.textContent=text
+    prose.append(p)
+  }
+  if(content.signature) {
+    const sign=document.createElement('address')
+    sign.textContent=content.signature
+    prose.append(sign)
+  }
+  el.querySelector('footer')!.textContent=String(index+1)
+  return el
+}
+
+export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
+  const book=document.createElement('section')
+  book.className='book'
+  book.hidden=true
+  book.setAttribute('aria-label','Thư Giáng sinh')
+  book.innerHTML=`<div class="spread"></div>
+    <nav aria-label="Đọc thư">
+      <button aria-label="Trang trước"><svg viewBox="0 0 32 16"><path d="M30 8H2l7-6M2 8l7 6"/></svg></button>
+      <button>Gấp thư</button>
+      <button aria-label="Trang sau"><svg viewBox="0 0 32 16"><path d="M2 8h28l-7-6M30 8l-7 6"/></svg></button>
+    </nav>`
+  document.querySelector('main')!.append(book)
+  const spread=book.querySelector<HTMLElement>('.spread')!
+  const [prev,close,next]=book.querySelectorAll('button')
+  spread.tabIndex=-1
+  spread.setAttribute('aria-live','polite')
+  const texture=note.querySelector('canvas')!.toDataURL('image/webp',.9)
+  book.style.setProperty('--vellum','url('+texture+')')
+  const wide=matchMedia('(min-width: 740px) and (min-aspect-ratio: 11/10)')
+  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
+  let position=0
+  let active:gsap.core.Timeline|undefined
+  let mode:BookStage='letter-ready'
+  function emit(value:BookStage) {
+    mode=value
+    stage(value)
+    if(value!=='reading' && value!=='letter-ready')
+      window.dispatchEvent(new CustomEvent('letter:'+value,{detail:{page:position+1}}))
+  }
+  const first=()=>wide.matches ? position-position%2 : position
+  function draw() {
+    const i=first()
+    book.classList.toggle('double',wide.matches)
+    spread.replaceChildren(...(wide.matches ? [page(i,'left'),page(i+1,'right')] : [page(i,'right')]))
+    prev.disabled=i===0
+    next.disabled=i+(wide.matches?2:1)>=pages.length
+  }
+  function finish() {
+    draw()
+    emit('reading')
+    spread.focus({preventScroll:true})
+  }
+  function play(t:gsap.core.Timeline) {
+    active=t
+    if(reduced.matches) t.progress(1)
+    else t.play()
+  }
+  function hinge(front:HTMLElement,back:HTMLElement) {
+    const wing=document.createElement('div')
+    wing.className='wing'
+    wing.setAttribute('aria-hidden','true')
+    front.classList.add('recto')
+    back.classList.add('verso')
+    wing.append(front,back)
+    spread.append(wing)
+    return wing
+  }
+  function cover() {
+    const board=document.createElement('div')
+    board.className='board'
+    board.lang='en'
+    board.innerHTML='<div>A letter for you<small>Christmas 2026</small></div>'
+    return board
+  }
+  function open() {
+    if(mode!=='letter-ready') return
+    position=0
+    emit('book-opening')
+    book.hidden=false
+    draw()
+    if(wide.matches) spread.firstElementChild!.remove()
+    const wing=hinge(cover(),wide.matches?page(0,'left'):cover())
+    const from=note.getBoundingClientRect(), to=wing.getBoundingClientRect()
+    note.style.visibility='hidden'
+    const t=gsap.timeline({paused:true,onComplete:finish})
+    t.from(wing,{x:from.left-to.left,y:from.top-to.top,scaleX:from.width/to.width,
+      scaleY:from.height/to.height,duration:.72,ease:'power2.inOut'})
+      .from(wing.firstElementChild,{backgroundColor:'#fff',color:'#74291c',duration:.65},0)
+      .to(wing,{rotationY:-180,duration:1.18,ease:'power2.inOut'},.72)
+    play(t)
+  }
+  function turn(direction:number) {
+    if(mode!=='reading'||(direction>0?next:prev).disabled) return
+    const old=first()
+    const step=wide.matches?2:1
+    position=old+direction*step
+    emit('page-turning')
+    const forward=direction>0
+    const left=forward?old:position
+    const right=left+step
+    const reverse=wide.matches ? page(right,'left') :
+      Object.assign(document.createElement('div'),{className:'leaf'})
+    const wing=hinge(page(left+step-1,'right'),reverse)
+    if(wide.matches && !forward) spread.children[0].replaceWith(page(left,'left'))
+    else spread.children[step-1].replaceWith(page(right+step-1,'right'))
+    const t=gsap.timeline({paused:true,onComplete:finish})
+    t.fromTo(wing,{rotationY:forward?0:-180},{rotationY:forward?-180:0,duration:.96,ease:'power2.inOut'})
+      .to(wing,{skewY:forward?-2:2,duration:.48,yoyo:true,repeat:1},0)
+      .fromTo(wing.children,{filter:'brightness(1)'},{filter:'brightness(.72)',duration:.48,yoyo:true,repeat:1},0)
+    if(!wide.matches) t.fromTo(reverse,{opacity:forward?1:0},{opacity:forward?0:1,duration:.32},forward?.64:0)
+    play(t)
+  }
+  function shut() {
+    if(mode!=='reading') return
+    emit('book-closing')
+    const back=wide.matches?spread.firstElementChild as HTMLElement:cover()
+    const wing=hinge(cover(),back)
+    const t=gsap.timeline({paused:true,onComplete:()=>{
+      book.hidden=true
+      spread.replaceChildren()
+      note.style.visibility=''
+      emit('letter-ready')
+      note.focus({preventScroll:true})
+    }})
+    t.fromTo(wing,{rotationY:-180},{rotationY:0,duration:1,ease:'power2.inOut'})
+    play(t)
+  }
+  let touch:{x:number,y:number}|undefined
+  spread.onpointerdown=e=>{
+    if(mode==='reading' && e.isPrimary) {
+      touch={x:e.clientX,y:e.clientY}
+      spread.setPointerCapture(e.pointerId)
+    }
+  }
+  spread.onpointercancel=()=>{touch=undefined}
+  spread.onpointerup=e=>{
+    if(!touch||!e.isPrimary) return
+    const dx=e.clientX-touch.x,dy=e.clientY-touch.y
+    touch=undefined
+    if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)) turn(dx<0?1:-1)
+    else if(Math.hypot(dx,dy)<10) turn(e.clientX<innerWidth/2?-1:1)
+  }
+  function key(e:KeyboardEvent) {
+    if(mode!=='reading'||e.repeat||e.altKey||e.ctrlKey||e.metaKey) return
+    if(e.key==='Escape') shut()
+    if(e.key==='ArrowRight') turn(1)
+    if(e.key==='ArrowLeft') turn(-1)
+  }
+  function resize(){
+    active?.progress(1)
+    if(mode==='reading') draw()
+  }
+  prev.onclick=()=>turn(-1)
+  next.onclick=()=>turn(1)
+  close.onclick=shut
+  note.onclick=open
+  window.addEventListener('keydown',key)
+  wide.addEventListener('change',resize)
+  reduced.addEventListener('change',resize)
+  return ()=>{
+    active?.kill()
+    book.remove()
+    window.removeEventListener('keydown',key)
+    wide.removeEventListener('change',resize)
+    reduced.removeEventListener('change',resize)
+  }
+}

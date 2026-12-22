@@ -12,7 +12,8 @@ const artwork: Connect.NextHandleFunction = (req, res, next) => {
 
 export default defineConfig({
   base,
-  server: {fs:{deny:['.env*','*.{crt,pem}','**/.git/**','**/private/**','**/.reference/**','**/.handover/**','**/test-results/**']}},
+  server: {watch:{ignored:['**/.handover/**','**/test-results/**']},
+    fs:{deny:['.env*','*.{crt,pem}','**/.git/**','**/private/**','**/.reference/**','**/.handover/**','**/test-results/**']}},
   plugins: [{
     name: 'local-preview',
     configurePreviewServer(server) { server.middlewares.use(artwork) },

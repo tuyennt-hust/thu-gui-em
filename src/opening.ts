@@ -1,8 +1,9 @@
 import { gsap } from 'gsap'
 import './opening.css'
+import { bindBook, type BookStage } from './book'
 
 type Stage = 'idle'|'pin-entry'|'unlocking'|'focusing'|'unsealing'|'opening'|'extracting'|'letter-ready'
-export function stage(value: Stage) {
+export function stage(value: Stage|BookStage) {
   document.body.dataset.stage = value
   window.dispatchEvent(new CustomEvent('letter:stage',{detail:value}))
 }
@@ -34,12 +35,16 @@ function artwork(photo:HTMLImageElement) {
   clean.drawImage(photo,500,470,105,225,610,435,100,300)
   clean.drawImage(photo,715,737,165,115,605,730,230,100)
 
+  // Let the cleaned timber extend beyond the portrait crop while the book is open.
+  const extension=layer(main,'extension',1281,861)
+  extension.drawImage(clean.canvas,0,0)
+  main.prepend(extension.canvas)
   const rig = document.createElement('div')
   rig.className = 'rig'
-  rig.innerHTML = '<div class="lid"></div><div class="note" lang="en" tabindex="-1"><p>A letter for you</p><small>Christmas 2026</small></div>'
+  rig.innerHTML = '<div class="lid"></div><button disabled class="note" lang="en"><p>A letter for you</p><small>Christmas 2026</small><em lang="vi">Chạm để mở thư</em></button>'
   main.append(rig)
   const lid = rig.querySelector<HTMLElement>('.lid')!
-  const note = rig.querySelector<HTMLElement>('.note')!
+  const note = rig.querySelector<HTMLButtonElement>('.note')!
   const paper = layer(note,'paper',800,536)
   paper.drawImage(photo,370,240,300,215,0,0,800,536)
   const back = layer(rig,'back')
@@ -81,11 +86,12 @@ function artwork(photo:HTMLImageElement) {
   stamp.translate(-909,-580)
   stamp.clip(new Path2D('M855 575 Q855 565 878 535 Q888 522 928 530 Q954 533 966 557 Q968 585 951 610 Q941 633 903 628 Q885 626 870 604 Q853 590 855 575'))
   stamp.drawImage(photo,0,0)
-  return {rig,lid,note,clean:clean.canvas,stamp:stamp.canvas}
+  return {rig,lid,note,clean:clean.canvas,stamp:stamp.canvas,extension:extension.canvas}
 }
 
 export function startOpening(photo:HTMLImageElement, reset:()=>void) {
-  const {rig,lid,note,clean,stamp} = artwork(photo)
+  const {rig,lid,note,clean,stamp,extension} = artwork(photo)
+  let disposeBook:(()=>void)|undefined
   const motion = {focus:0,extract:0,center:0}
   function layout() {
     const box = desk.getBoundingClientRect()
@@ -121,7 +127,7 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
   cue('focusing',.5)
   timeline.set(rig,{visibility:'visible'},'focusing')
     .set(clean,{visibility:'visible'},.5)
-    .to(main,{'--extension':0,duration:.75},.5)
+    .to(extension,{opacity:1,duration:1},.5)
     .fromTo(desk,{filter:'blur(0px) brightness(1)'},{filter:'blur(11px) brightness(.48)',duration:.85},'focusing')
     .to(motion,{focus:1,duration:1,ease:'power2.inOut'},.5)
   cue('unsealing',1.5)
@@ -137,14 +143,20 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
     .to([lid,'.back','.pocket'],{y:130,opacity:0,duration:.93,ease:'power2.in'},4.5)
     .to(motion,{center:1,duration:1.1,ease:'power2.inOut'},4.5)
     .to(note.querySelectorAll('p,small'),{opacity:1,duration:.55,stagger:.1},5.35)
-    .call(()=>{stage('letter-ready');note.focus({preventScroll:true})},[],6)
+    .call(()=>{
+      note.disabled=false
+      disposeBook=bindBook(note,stage)
+      stage('letter-ready')
+      note.focus({preventScroll:true})
+    },[],6)
   const finish = ()=>{if(reduced.matches) timeline.progress(1)}
   const replay = (event:KeyboardEvent)=>{
     if(event.key.toLowerCase()!=='r'||event.ctrlKey||event.metaKey||event.altKey) return
     timeline.kill()
+    disposeBook?.()
     rig.remove()
     clean.remove()
-    main.style.removeProperty('--extension')
+    extension.remove()
     gsap.set([dialog,desk,seal],{clearProps:'filter,opacity'})
     dialog.inert=false
     seal.disabled=false

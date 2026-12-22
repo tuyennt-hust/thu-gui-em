@@ -1,7 +1,7 @@
 [data-stage=unlocking] dialog::backdrop {animation:restore .48s forwards}
 @keyframes restore {to {background:transparent;backdrop-filter:blur(0)}}
 .clean,.rig,.rig canvas,.lid,.note {position:absolute;inset:0}
-main::before {opacity:var(--extension,1)}
+.extension {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:88% center;opacity:0;filter:blur(5px) brightness(.59);transform:scale(1.04)}
 .clean,.rig {visibility:hidden;pointer-events:none}
 .clean,.paper {width:100%;height:100%}
 .rig {width:434px;height:290px;transform-origin:0 0}
