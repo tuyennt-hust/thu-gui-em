@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { pinLength } from './src/pin-rule.ts'
 
-mkdirSync('test-results',{recursive:true})
+const dir = '.handover/phase-02/'
+mkdirSync(dir,{recursive:true})
 const fixture = '0' + String(randomInt(1000)).padStart(3,'0')
 process.env.TEST_FIXTURE = fixture
 const dev = await createServer({server:{host:'127.0.0.1',port:5190}})
@@ -15,13 +16,28 @@ const built = await preview({preview:{host:'127.0.0.1',port:4190}})
 const browser = await chromium.launch({channel:'chrome'})
 const errors = []
 try {
-  for (const [width,height,prod] of [[1440,900,false],[390,844,false],[360,800,false],[1440,900,true]]) {
-    const mobile = width < 500
+  for (const [width,height,prod,reduce=false] of [[390,844,false],[1440,900,false],[360,800,false,true],[844,390,false],[1920,1080,false],[1440,900,true]]) {
+    const mobile = width < 900
+    const record = process.env.RECORD && !prod && [390,1440].includes(width)
     const url = (prod ? built : dev).resolvedUrls.local[0]
     const page = await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,
-      reducedMotion:width === 360 ? 'reduce':'no-preference',permissions:['clipboard-read','clipboard-write']})
-    page.setDefaultTimeout(4000)
+      reducedMotion:reduce ? 'reduce':'no-preference',permissions:['clipboard-read','clipboard-write']})
+    page.setDefaultTimeout(10000)
+    await page.addInitScript(()=>{
+      window.stages=[]
+      window.samples=[]
+      function measure(time){
+        const b=document.querySelector('.note').getBoundingClientRect()
+        window.samples.push([time,Math.min(b.x,b.y,innerWidth-b.right,innerHeight-b.bottom)])
+        if(document.body.dataset.stage!=='letter-ready') requestAnimationFrame(measure)
+      }
+      window.addEventListener('letter:stage',e=>{
+        window.stages.push(e.detail)
+        if(e.detail==='extracting') requestAnimationFrame(measure)
+      })
+    })
     page.on('pageerror', e=>errors.push(e.message))
+    page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('403')) errors.push(m.text())})
     page.on('response', r=>{if(r.status()>=400 && !(r.url().endsWith('/check') && r.status()===403)) errors.push(r.url())})
     await page.goto(url)
     const seal = page.locator('#seal')
@@ -31,7 +47,7 @@ try {
     async function shot(name){
       assert.equal(await field.inputValue(),'')
       await page.waitForTimeout(390)
-      await page.screenshot({path:'test-results/'+width+'-'+name+'.png'})
+      await page.screenshot({path:dir+width+'-'+name+'.png'})
     }
     async function openWax(){
       const box = await page.locator('.desk').boundingBox()
@@ -70,16 +86,52 @@ try {
       await page.keyboard.type('234')
       await page.getByText('Thử lại một lần nữa nhé!').waitFor()
       assert(await focused(field))
-      if(width===360) assert.equal(await page.locator('.slots').evaluate(n=>getComputedStyle(n).animationName),'none')
+      if(reduce) assert.equal(await page.locator('.slots').evaluate(n=>getComputedStyle(n).animationName),'none')
       await shot('wrong')
       await page.evaluate(code=>navigator.clipboard.writeText(code),fixture)
       await page.keyboard.press('Control+v')
       await page.evaluate(()=>navigator.clipboard.writeText(''))
-      await page.locator('[data-phase=ready] #seal').waitFor()
-      assert(await focused(seal))
+      const ready = page.locator('[data-stage=letter-ready] .note')
+      if(!reduce){
+        await page.mouse.dblclick(width/2,height/2)
+        for(const state of ['focusing','opening','extracting']){
+          await page.locator('[data-stage='+state+']').waitFor({state:'attached'})
+          if(state==='extracting') await page.waitForTimeout(410)
+          await shot(state)
+        }
+      }
+      await ready.waitFor()
+      assert(await focused(ready))
+      const box = await ready.boundingBox()
+      assert(box.x>0 && box.y>0 && box.x+box.width<width && box.y+box.height<height)
+      assert.deepEqual(await page.evaluate(()=>window.stages.slice(-6)),['unlocking','focusing','unsealing','opening','extracting','letter-ready'])
       await shot('success')
-      await page.locator('[data-phase=closed] #seal').waitFor()
-      if(mobile){
+      const samples=await page.evaluate(()=>window.samples)
+      if(!reduce){
+        const clearance=Math.min(...samples.map(s=>s[1]))
+        console.log(width,'minimum paper clearance',clearance,'fps',Math.round((samples.length-1)*1000/(samples.at(-1)[0]-samples[0][0])))
+        assert(clearance>=0)
+      }
+      await page.mouse.dblclick(width/2,height/2)
+      assert(await ready.isVisible())
+      await page.keyboard.press('r')
+      assert(await focused(seal))
+      if(record){
+        const demo=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,
+          recordVideo:{dir,size:{width,height}}})
+        await demo.goto(url)
+        await demo.waitForTimeout(750)
+        await demo.locator('#seal').click()
+        await demo.waitForTimeout(700)
+        await demo.locator('input').fill(fixture)
+        await demo.locator('[data-stage=letter-ready]').waitFor({timeout:12000})
+        await demo.waitForTimeout(1000)
+        const video=demo.video()
+        await demo.close()
+        await video.saveAs(dir+width+'.webm')
+        await video.delete()
+      }
+      if(width<500){
         await page.setViewportSize({width:height,height:width})
         await page.waitForTimeout(150)
         await shot('rotation')

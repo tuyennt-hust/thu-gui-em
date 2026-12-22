@@ -1,8 +1,9 @@
 import './style.css'
 import { entry, validate, type Phase } from './state'
+import { stage, startOpening } from './opening'
 
 const seal = document.querySelector<HTMLButtonElement>('#seal')!
-const caption = seal.querySelector('span')!
+stage('idle')
 const dialog = document.querySelector('dialog')!
 const close = document.querySelector<HTMLButtonElement>('#close')!
 const input = document.querySelector('input')!
@@ -18,7 +19,6 @@ photo.onerror = () => { fallback.hidden = false }
 photo.src = import.meta.env.BASE_URL + 'desk.webp'
 
 let request: AbortController | undefined
-let timer: number
 function render(phase: Phase) {
   document.body.dataset.phase = phase
   const unavailable = phase === 'unavailable'
@@ -30,21 +30,22 @@ function render(phase: Phase) {
   })
   feedback.textContent = phase === 'wrong' ? 'Thử lại một lần nữa nhé!' :
     unavailable ? fallback.textContent : ''
-  caption.textContent = phase === 'ready' ? 'Đã sẵn sàng' : 'Chạm để mở thư'
 }
 
 seal.onclick = () => {
-  clearTimeout(timer)
+  if (seal.disabled || dialog.open) return
+  stage('pin-entry')
   render(import.meta.env.DEV ? 'typing' : 'unavailable')
   dialog.showModal()
   ;(label.hidden ? close : input).focus()
 }
-function dismiss(ready = false) {
+function dismiss() {
+  if (dialog.inert) return
   request?.abort()
   dialog.close()
-  render(ready ? 'ready' : 'closed')
+  stage('idle')
+  render('closed')
   seal.focus({preventScroll:true})
-  if (ready) timer = window.setTimeout(() => render('closed'), 2600)
 }
 close.onclick = () => dismiss()
 dialog.oncancel = event => { event.preventDefault(); dismiss() }
@@ -63,7 +64,7 @@ input.oninput = async () => {
   const { signal } = request
   const result = await validate(digits, signal)
   if (signal.aborted) return
-  if (result === 'ready') return dismiss(true)
+  if (result === 'ready') return startOpening(photo,dismiss)
   render(result)
   if (result === 'wrong') input.focus()
   else close.focus()

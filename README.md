@@ -1,6 +1,6 @@
 # Thư gửi em
 
-A Vietnamese Christmas letter prototype built with vanilla TypeScript, CSS and Vite. Activate the wax seal by touch, mouse or keyboard to enter a four-digit test PIN. A correct entry briefly highlights the seal, then the scene resets.
+A Vietnamese Christmas letter prototype built with TypeScript, GSAP, CSS and Vite. Activate the wax seal by touch, mouse or keyboard to enter a four-digit test PIN. After validation, a six-second sequence lifts the seal, opens the flap and reveals a title sheet. Reduced motion skips directly to the sheet. Press R during or after the sequence in development to reset.
 
 ## Local setup
 
@@ -22,4 +22,13 @@ The development server reads the PIN from the ignored plain-text file `private/t
 | `npm test` | After building, run desktop and mobile Playwright checks in Chrome using a temporary PIN |
 | `npm run preview` | Preview the build locally at `/thu-gui-em/` |
 
-Vite serves the local photograph separately during development and preview. The build contains no photograph or personal letter. Tests write screenshots to `test-results/`.
+Vite serves the local photograph separately during development and preview. Canvas layers sample the photograph in memory. The build contains no photograph or personal letter. Tests write screenshots to `.handover/phase-02/`. To record desktop and mobile WebM demos in PowerShell, run the following after building.
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = "$PWD/node_modules/.pw"
+node node_modules/playwright-core/cli.js install ffmpeg
+$env:RECORD = '1'
+npm test
+```
+
+The `letter:stage` window event exposes the current stage name through `detail`. No audio is loaded.
