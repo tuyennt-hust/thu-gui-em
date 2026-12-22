@@ -1,0 +1,18 @@
+{
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  },
+  "name": "thu-gui-em",
+  "type": "module",
+  "scripts": {
+    "dev": "node pin.mjs && vite",
+    "pin": "node pin.mjs reset",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview",
+    "test": "node verify.mjs"
+  }
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>Thư gửi em</title>
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <main hidden>
+    <div class="desk">
+      <p class="ink">Gửi em,<small>Giáng sinh 2026</small></p>
+      <button id="seal" aria-haspopup="dialog"><span>Chạm để mở thư</span></button>
+    </div>
+  </main>
+  <p id="fallback" hidden>Lá thư tạm thời chưa thể mở.</p>
+  <dialog aria-labelledby="question" aria-describedby="hint">
+    <button id="close" aria-label="Đóng"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path stroke="currentColor" stroke-width="1.5" d="M4 4L16 16M16 4L4 16"/></svg></button>
+    <p id="hint">Có một mật mã nhỏ để mở lá thư này…</p>
+    <h1 id="question">Em còn nhớ không?</h1>
+    <label>
+      <input autofocus type="password" inputmode="numeric" autocomplete="off" aria-label="Mật mã gồm bốn chữ số" aria-describedby="feedback">
+      <span class="slots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </label>
+    <p id="feedback" role="status"></p>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
