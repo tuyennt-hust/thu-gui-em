@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 import { existsSync } from 'node:fs'
+import { randomInt } from 'node:crypto'
 
+const fixture=String(randomInt(10000)).padStart(4,'0')
+process.env.TEST_FIXTURE=fixture
 const server=await createServer({server:{host:'127.0.0.1',port:5295,watch:null}})
 await server.listen()
 const browser=await chromium.launch({channel:'chrome'})
@@ -11,11 +14,14 @@ try {
     const page=await browser.newPage({viewport:{width:390,height:844}})
     let warned=false
     page.on('console',m=>{if(m.text().includes('Letter overflow'))warned=true})
-    if(variant!=='local') await page.route('**/letterforms',r=>r.fulfill({json:null}))
     if(variant==='offline') await page.route('**/GreatVibes.ttf',r=>r.abort())
     await page.goto(server.resolvedUrls.local[0])
-    const result=await page.evaluate(async()=>{
-      const {compose,handwriting,inkReady}=await import('/thu-gui-em/src/ink.ts')
+    const result=await page.evaluate(async({fixture,variant})=>{
+      const {compose,handwriting,inkReady,installForms}=await import('/thu-gui-em/src/ink.ts')
+      if(variant==='local'){
+        const data=await fetch('/thu-gui-em/check',{method:'POST',body:fixture})
+        installForms((await data.json()).forms)
+      }
       const {pages}=await import('/thu-gui-em/src/pages.ts')
       await inkReady
       const root=document.createElement('section')
@@ -44,7 +50,7 @@ try {
         unsupported:sample.reduce((sum,p)=>sum+p.querySelectorAll('.body-ink .font-word').length,0),
         visible:long.querySelectorAll('.ink-word').length>100
       }
-    })
+    },{fixture,variant})
     assert(result.normal&&result.scroll&&result.visible&&warned)
     assert.equal(result.system,variant==='offline')
     if(variant==='local'&&existsSync('private/letterforms.json')){

@@ -1,0 +1,16 @@
+private/
+.reference/
+.handover/
+.env*
+.git/
+tests/
+test-results/
+dist/
+node_modules/
+*.pin
+*.pem
+*.key
+*.pfx
+*.webm
+*.mp4
+*.log

@@ -1,6 +1,6 @@
 import './style.css'
 import { audioButton, mountControl } from './audio/engine'
-import { entry, validate, type Phase } from './state'
+import { canUnlock, entry, prepareDesk, validate, type Phase } from './state'
 import { stage, startOpening } from './opening'
 import { clearFinale } from './finale'
 
@@ -18,7 +18,10 @@ photo.onload = () => {
   document.querySelector('main')!.hidden = false
 }
 photo.onerror = () => { fallback.hidden = false }
-photo.src = import.meta.env.BASE_URL + 'desk.webp'
+void prepareDesk().then(ready=>{
+  if(ready)photo.src=import.meta.env.BASE_URL+'desk.webp'
+  else fallback.hidden=false
+})
 
 let request: AbortController | undefined
 function render(phase: Phase) {
@@ -37,7 +40,7 @@ function render(phase: Phase) {
 seal.onclick = () => {
   if (seal.disabled || dialog.open) return
   stage('pin-entry')
-  render(import.meta.env.DEV ? 'typing' : 'unavailable')
+  render(canUnlock ? 'typing' : 'unavailable')
   dialog.showModal()
   mountControl(dialog)
   ;(label.hidden ? close : input).focus()
@@ -67,13 +70,17 @@ dialog.onkeydown = event => {
   order[(index+order.length+(event.shiftKey?-1:1))%order.length].focus()
 }
 input.oninput = async () => {
+  if(input.readOnly||!dialog.open)return
   const { digits, complete } = entry(input.value)
   input.value = digits
   render(complete ? 'checking' : 'typing')
   if (!complete) return
-  request = new AbortController()
-  const { signal } = request
+  const active = request = new AbortController()
+  const { signal } = active
+  const timer=window.setTimeout(()=>active.abort(),20000)
   const result = await validate(digits, signal)
+  clearTimeout(timer)
+  if(signal.aborted&&dialog.open&&signal===request?.signal)render('unavailable')
   if (signal.aborted) return
   if (result === 'ready') return startOpening(photo,dismiss)
   render(result)

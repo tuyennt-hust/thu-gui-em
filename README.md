@@ -14,7 +14,7 @@ The ten public samples live in `src/pages.ts`. Keep only non-sensitive examples 
 
 Keep personal copy exclusively in the ignored `private/letter.json` file. Use a UTF-8 JSON array with an even page count. Each object has a nonempty `paragraphs` array of strings and optional `salutation`, `closing` and `signature` strings. Keep the first two paragraphs of page five short for the separate writing beats. Reload and unlock again after editing.
 
-The development server reads this file only after successful local PIN validation on a same-origin loopback request. Missing or malformed data uses the sample. Production never receives the letter. Automated PIN fixtures use the sample unless a local test process explicitly opts in with `LOCAL_LETTER_PREVIEW=1`. Keep that option unset for routine tests. Keep the server on loopback and the ignored handover directory private. The development PIN is a convenience for local review, not a public security boundary.
+The development server reads this file only after successful local PIN validation on a same-origin loopback request. Missing or malformed local data uses the sample. Automated PIN fixtures use the sample unless a local test process explicitly opts in with `LOCAL_LETTER_PREVIEW=1`. Keep that option unset for routine tests. Keep the server on loopback and the ignored handover directory private.
 
 ## Local setup
 
@@ -29,7 +29,7 @@ The development server reads the PIN from the ignored plain-text file `private/t
 
 ## Handwriting
 
-The optional local development file `private/letterforms.json` contains reusable stroke data and is deliberately excluded from Git and production. Keep the dev server on loopback. The renderer falls back to Great Vibes for missing words and the closing line, then system serif if the font fails. Great Vibes is distributed under [SIL OFL 1.1](public/fonts/OFL-GreatVibes.txt). No per-sentence paths are needed.
+The file `private/letterforms.json` contains reusable stroke data. It is optional in development and excluded from Git and the frontend build. The renderer falls back to Great Vibes for missing words and the closing line, then system serif if the font fails. Great Vibes is distributed under [SIL OFL 1.1](public/fonts/OFL-GreatVibes.txt). No per-sentence paths are needed.
 
 The window emits `handwriting:start`, `handwriting:line-start`, `handwriting:pause`, `handwriting:skip` and `handwriting:complete`. Adjust the positive speed multiplier in `src/ink.ts` to change the pace.
 
@@ -38,11 +38,12 @@ The window emits `handwriting:start`, `handwriting:line-start`, `handwriting:pau
 | Command | Purpose |
 | --- | --- |
 | `npm run typecheck` | Check strict TypeScript types |
-| `npm run build` | Build the static app in `dist/` with PIN validation disabled |
+| `npm run build` | Build the frontend in `dist/` |
+| `npm run test:release` | After building, test authentication and delivery locally with synthetic data |
 | `npm test` | After building, run desktop and mobile Playwright checks in Chrome using a temporary PIN |
 | `npm run preview` | Preview the build locally at `/thu-gui-em/` |
 
-Vite serves the local photograph separately during development and preview. Canvas layers sample the photograph in memory. The build contains no photograph or personal letter. Tests write screenshots to `.handover/phase-07/regression/`. To record silent Playwright regression videos in PowerShell, run the following after building.
+Vite serves the local photograph separately during development and preview. Canvas layers sample the photograph in memory. The build contains no photograph or personal letter. Tests write screenshots to `.handover/phase-08/regression/`. To record silent Playwright regression videos in PowerShell, run the following after building.
 
 ```powershell
 $env:PLAYWRIGHT_BROWSERS_PATH = "$PWD/node_modules/.pw"
@@ -52,6 +53,17 @@ npm test
 ```
 
 The `letter:stage` window event exposes the current stage name through `detail`. The reader also emits `letter:book-opening`, `letter:page-turning` and `letter:book-closing` with a one-based `detail.page`.
+
+## Private runtime
+
+Static preview stays locked. Use Node 24 with native HTTPS and a dedicated origin for the private reader. Build before injecting secrets. Run `npm start` from the project root with the following server-only settings.
+
+- Set `LETTER_ORIGIN` to the exact HTTPS origin without a trailing slash. Serve `/thu-gui-em/` with the original Host. Provide `TLS_KEY_FILE` and `TLS_CERT_FILE`. Defaults are `BIND_HOST=127.0.0.1` and `PORT=8443`.
+- Mount `LETTER_DIR` with both JSON files and `DESK_FILE` with an authorized WebP outside the web root, read-only.
+- Store `LETTER_PIN` as four digits and `SESSION_KEY` as 32 independent random bytes encoded as unpadded base64url. Configure `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for a dedicated durable database supporting EVAL and GETDEL.
+- On a trusted local machine set only `LETTER_ORIGIN` for `npm run invite`. This overwrites `private/invitation.txt` and `private/invite-digest.env`. Install the resulting `INVITE_SHA256` on every server and restart together to activate or rotate. Share the link and PIN separately. Never log bodies, cookies or secret values.
+
+The link authorizes the desk for 24 hours after exchange. Each reading requires PIN validation and consumes a short-lived grant. The link remains reusable until rotation. Keep private mounts and runtime credentials out of build jobs, Vite variables, snapshots and upload contexts.
 
 ## Sound
 

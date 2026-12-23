@@ -6,7 +6,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { pinLength } from './src/pin-rule.ts'
 import { sample } from './src/pages.ts'
 
-const dir = '.handover/phase-07/regression/'
+const dir = '.handover/phase-08/regression/'
 mkdirSync(dir,{recursive:true})
 const fixture = '0' + String(randomInt(1000)).padStart(3,'0')
 process.env.TEST_FIXTURE = fixture

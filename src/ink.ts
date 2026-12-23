@@ -6,12 +6,11 @@ let forms:Forms|undefined
 const ns='http://www.w3.org/2000/svg'
 const font=new FontFace('Lettering','url('+import.meta.env.BASE_URL+'fonts/GreatVibes.ttf)')
 document.fonts.add(font)
-export const inkReady=Promise.all([
-  font.load().catch(()=>{document.documentElement.classList.add('system-ink')}),
-  import.meta.env.DEV && fetch(import.meta.env.BASE_URL+'letterforms')
-    .then(r=>r.json()).then(data=>{if(data?.stems && data?.accents) forms=data})
-    .catch(()=>{forms=undefined})
-])
+export const inkReady=font.load().catch(()=>{document.documentElement.classList.add('system-ink')})
+export function installForms(data?:Forms){
+  forms=data?.stems&&data.accents?data:undefined
+  cache.clear()
+}
 
 // A direction-sensitive ribbon follows the centre line. Revealing a prefix
 // keeps the original pressure even where the pen crosses its own path.

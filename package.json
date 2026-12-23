@@ -8,6 +8,9 @@
   "name": "thu-gui-em",
   "type": "module",
   "scripts": {
+    "start": "node server/start.mjs",
+    "invite": "node server/invite.mjs",
+    "test:release": "node --test tests/release.mjs",
     "dev": "node pin.mjs && vite",
     "pin": "node pin.mjs reset",
     "build": "vite build",

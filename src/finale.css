@@ -11,7 +11,7 @@
 .wish .prose p{justify-content:center;column-gap:.22em;flex-wrap:nowrap;white-space:nowrap}
 .wish .prose p+p{margin-top:0}
 @media(max-aspect-ratio:5/4){
-  [data-winter] .desk{width:min(149dvh,147vw);transform:translate(-50%,-50%)}
+  [data-winter] .desk{width:min(149dvh,174vw);transform:translate(-52%,-50%)}
   .wish{font-size:2.4cqw}
   [data-winter] #seal span{font-size:clamp(12px,3vw,16px)}
 }

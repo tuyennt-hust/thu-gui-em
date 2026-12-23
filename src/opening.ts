@@ -1,5 +1,6 @@
 import {wish,clearFinale} from './finale'
 import {useLetter} from './pages'
+import {installForms} from './ink'
 import { gsap } from 'gsap'
 import './opening.css'
 import { bindBook, type BookStage } from './book'
@@ -176,7 +177,10 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
         stage('farewell')
         seal.querySelector('span')!.textContent='Đọc lại thư'
         seal.focus({preventScroll:true})
-        wish(desk,reduced,()=>window.dispatchEvent(new Event('letter:finished')))
+        wish(desk,reduced,()=>{
+          installForms()
+          window.dispatchEvent(new Event('letter:finished'))
+        })
       }})
     if(reduced.matches)returning.progress(1)
   }
@@ -205,6 +209,7 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
   const replay = (event:KeyboardEvent)=>{
     if(event.key.toLowerCase()!=='r'||event.ctrlKey||event.metaKey||event.altKey) return
     cleanup()
+    installForms()
     clearFinale()
     reset()
   }

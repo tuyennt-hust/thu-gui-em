@@ -38,11 +38,6 @@ export default defineConfig({
           )
           return
         }
-        if(req.url===base+'letterforms'){
-          const file='private/letterforms.json'
-          res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(existsSync(file)?readFileSync(file):'null')
-          return
-        }
         if (req.url !== base + 'check' || req.method !== 'POST') return next()
         let body = ''
         req.on('data', part => { if (body.length <= pinLength) body += part })
@@ -56,14 +51,13 @@ export default defineConfig({
           }
           // The development-only response is the sole route to local copy.
           const local=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress??'')
-          if(!allowLetter||!local||req.headers['sec-fetch-site']!=='same-origin'){
-            res.writeHead(204).end()
+          if(!local||req.headers['sec-fetch-site']!=='same-origin'){
+            res.writeHead(403).end()
             return
           }
-          void readFile('private/letter.json').then(
-            data=>res.writeHead(200,{'Content-Type':'application/json'}).end(data),
-            ()=>res.writeHead(204).end()
-          )
+          const json=(file:string)=>readFile(file,'utf8').then(text=>JSON.parse(text)).catch(()=>null)
+          void Promise.all([allowLetter?json('private/letter.json'):null,json('private/letterforms.json')])
+            .then(([pages,forms])=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({pages,forms})))
         })
       })
     }

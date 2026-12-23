@@ -40,4 +40,5 @@ export function useLetter(value:unknown){
     page.paragraphs.every((line:unknown)=>typeof line==='string'&&line.trim())&&
     ['salutation','signature','closing'].every(k=>page[k]===undefined||typeof page[k]==='string'))
   pages=valid?value:sample
+  return valid
 }

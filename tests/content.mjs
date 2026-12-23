@@ -29,7 +29,8 @@ try{
     const response=p.waitForResponse(r=>r.url().endsWith('/check'))
     await p.fill('input',fixture)
     const result=await response
-    assert.equal(result.status(),204)
+    assert.equal(result.status(),200)
+    assert((await result.json()).pages===null)
     assert.equal(result.headers()['cache-control'],'no-store')
   }
   async function reset(){
