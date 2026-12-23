@@ -16,6 +16,9 @@ const desk = document.querySelector<HTMLElement>('.desk')!
 const main = document.querySelector('main')!
 const seal = document.querySelector<HTMLButtonElement>('#seal')!
 const dialog = document.querySelector('dialog')!
+function closeControls(inert:boolean){
+  dialog.querySelectorAll<HTMLElement>('label,#close').forEach(el=>el.inert=inert)
+}
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 function layer(parent: HTMLElement, name:string, width=434,height=290) {
@@ -118,7 +121,8 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
     timeline.addLabel(value,time).call(()=>stage(value),[],value)
   }
   seal.disabled=true
-  dialog.inert=true
+  dialog.dataset.leaving='true'
+  closeControls(true)
   stage('unlocking')
   layout()
   timeline.to(dialog,{opacity:0,duration:.45},0)
@@ -158,7 +162,8 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
     clean.remove()
     extension.remove()
     gsap.set([dialog,desk,seal],{clearProps:'filter,opacity'})
-    dialog.inert=false
+    delete dialog.dataset.leaving
+    closeControls(false)
     seal.disabled=false
     window.removeEventListener('resize',layout)
     reduced.removeEventListener('change',finish)

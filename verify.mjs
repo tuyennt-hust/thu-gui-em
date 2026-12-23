@@ -5,11 +5,11 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync } from 'node:fs'
 import { pinLength } from './src/pin-rule.ts'
 
-const dir = '.handover/phase-04b/'
+const dir = '.handover/phase-05/regression/'
 mkdirSync(dir,{recursive:true})
 const fixture = '0' + String(randomInt(1000)).padStart(3,'0')
 process.env.TEST_FIXTURE = fixture
-const dev = await createServer({server:{host:'127.0.0.1',port:5190}})
+const dev = await createServer({server:{host:'127.0.0.1',port:5190,watch:null}})
 await dev.listen()
 delete process.env.TEST_FIXTURE
 const built = await preview({preview:{host:'127.0.0.1',port:4190}})

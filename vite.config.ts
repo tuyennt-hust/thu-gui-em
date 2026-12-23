@@ -1,6 +1,8 @@
 import { defineConfig, type Connect } from 'vite'
 import { readFileSync, existsSync } from 'node:fs'
 import { pinLength, validPin } from './src/pin-rule.ts'
+import { tracks, sound } from './src/audio/config.ts'
+import { readFile } from 'node:fs/promises'
 
 const base = '/thu-gui-em/'
 const desk = '.reference/desk.webp'
@@ -21,6 +23,20 @@ export default defineConfig({
       const fixture = process.env.TEST_FIXTURE
       server.middlewares.use(artwork)
       server.middlewares.use((req,res,next) => {
+        const id = req.url===base+'local-audio/A'?'A':req.url===base+'local-audio/B'?'B':null
+        if(id && req.method==='GET'){
+          res.setHeader('Cache-Control','no-store')
+          const file=tracks[id].file
+          if(sound.musicMode==='temporary'||!/^[-\w ]+\.mp3$/i.test(file)){
+            res.writeHead(204).end()
+            return
+          }
+          void readFile('private/audio/'+file).then(
+            data=>res.writeHead(200,{'Content-Type':'audio/mpeg'}).end(data),
+            ()=>res.writeHead(204).end()
+          )
+          return
+        }
         if(req.url===base+'letterforms'){
           const file='private/letterforms.json'
           res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(existsSync(file)?readFileSync(file):'null')

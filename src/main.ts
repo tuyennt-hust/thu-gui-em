@@ -1,4 +1,5 @@
 import './style.css'
+import { audioButton, mountControl } from './audio/engine'
 import { entry, validate, type Phase } from './state'
 import { stage, startOpening } from './opening'
 
@@ -37,10 +38,11 @@ seal.onclick = () => {
   stage('pin-entry')
   render(import.meta.env.DEV ? 'typing' : 'unavailable')
   dialog.showModal()
+  mountControl(dialog)
   ;(label.hidden ? close : input).focus()
 }
 function dismiss() {
-  if (dialog.inert) return
+  if (dialog.dataset.leaving) return
   request?.abort()
   dialog.close()
   stage('idle')
@@ -52,8 +54,9 @@ dialog.oncancel = event => { event.preventDefault(); dismiss() }
 dialog.onkeydown = event => {
   if (event.key !== 'Tab') return
   event.preventDefault()
-  if (label.hidden || document.activeElement === input) close.focus()
-  else input.focus()
+  const order = label.hidden ? [close,audioButton] : [input,close,audioButton]
+  const index = order.findIndex(el=>el===document.activeElement)
+  order[(index+order.length+(event.shiftKey?-1:1))%order.length].focus()
 }
 input.oninput = async () => {
   const { digits, complete } = entry(input.value)

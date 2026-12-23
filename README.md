@@ -34,7 +34,7 @@ The window emits `handwriting:start`, `handwriting:line-start`, `handwriting:pau
 | `npm test` | After building, run desktop and mobile Playwright checks in Chrome using a temporary PIN |
 | `npm run preview` | Preview the build locally at `/thu-gui-em/` |
 
-Vite serves the local photograph separately during development and preview. Canvas layers sample the photograph in memory. The build contains no photograph or personal letter. Tests write screenshots to `.handover/phase-04b/`. To record desktop and mobile WebM demos in PowerShell, run the following after building.
+Vite serves the local photograph separately during development and preview. Canvas layers sample the photograph in memory. The build contains no photograph or personal letter. Tests write screenshots to `.handover/phase-05/`. To record silent Playwright regression videos in PowerShell, run the following after building.
 
 ```powershell
 $env:PLAYWRIGHT_BROWSERS_PATH = "$PWD/node_modules/.pw"
@@ -43,4 +43,12 @@ $env:RECORD = '1'
 npm test
 ```
 
-The `letter:stage` window event exposes the current stage name through `detail`. The reader also emits `letter:book-opening`, `letter:page-turning` and `letter:book-closing` with a one-based `detail.page`. No audio is loaded.
+The `letter:stage` window event exposes the current stage name through `detail`. The reader also emits `letter:book-opening`, `letter:page-turning` and `letter:book-closing` with a one-based `detail.page`.
+
+## Sound
+
+The speaker or seal activates Web Audio and loads the effects bank. The seal prepares First Snow. Unlocking starts it and prepares Unspoken Words for the first settled view of page 5. Muting preserves playback position and stores only a boolean preference. The original renders in `public/audio/` work offline from the local server. To regenerate them, run `python tools/score.py path/to/ffmpeg` with NumPy and SciPy installed.
+
+Edit `src/audio/config.ts` to change the mix. The default `auto` mode tries authorized local MP3s in `private/audio/date.mp3` (A) and `private/audio/katawaredoki.mp3` (B), falling back individually to the original scores. Use `temporary` for originals only or `external` for local files only. Keep the development server on loopback since it serves these files to connected clients. Production has no private audio routes. External-only mode is silent there.
+
+Track `level` is linear gain and `offset` is in seconds. Set `loop` per track. The three fade durations use seconds. Set `penEnabled` to false or the last number of an individual cue to zero to silence it. For a future public release, obtain distribution rights separately and add only approved exports to the public asset list. Never copy the private directory into the build.
