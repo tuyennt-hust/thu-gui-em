@@ -2,10 +2,10 @@ import { chromium } from 'playwright-core'
 import { createServer, preview } from 'vite'
 import { randomInt } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { pinLength } from './src/pin-rule.ts'
 
-const dir = '.handover/phase-03/'
+const dir = '.handover/phase-04b/'
 mkdirSync(dir,{recursive:true})
 const fixture = '0' + String(randomInt(1000)).padStart(3,'0')
 process.env.TEST_FIXTURE = fixture
@@ -25,6 +25,15 @@ try {
     page.setDefaultTimeout(10000)
     await page.addInitScript(()=>{
       window.stages=[]
+      window.ink=[]
+      window.addEventListener('handwriting:line-start',e=>{
+        if(e.detail.kind==='salutation') requestAnimationFrame(()=>{
+          window.penOrder=[...document.querySelectorAll('.salutation path')].map(p=>getComputedStyle(p).visibility==='visible')
+        })
+      })
+      for(const type of ['start','line-start','pause','skip','complete']){
+        window.addEventListener('handwriting:'+type,e=>window.ink.push({type,...e.detail}))
+      }
       window.samples=[]
       function measure(time){
         const b=document.querySelector('.note').getBoundingClientRect()
@@ -129,6 +138,22 @@ try {
       await waitRead()
       assert.equal(await current(),1)
       assert(await page.getByRole('button',{name:'Trang trước'}).isDisabled())
+      if(!reduce){
+        await page.waitForFunction(()=>window.penOrder!==undefined)
+        if(existsSync('private/letterforms.json')){
+          const visible=await page.evaluate(()=>window.penOrder)
+          assert(visible.length>5)
+          assert(visible[0]&&!visible.at(-1))
+          assert(!visible.slice(visible.indexOf(false)).includes(true))
+        }
+        assert.equal(await page.evaluate(()=>window.ink[1].kind),'salutation')
+        if(width===1366)await page.keyboard.press('Enter')
+        else await reading.locator('.right').dblclick()
+        assert.equal(await current(),1)
+        assert.equal(await page.evaluate(()=>window.ink.filter(e=>e.type==='skip').length),1)
+        await page.waitForTimeout(350)
+      }
+      assert(!await reading.getAttribute('data-writing'))
       await shot('first')
       await page.keyboard.press('ArrowLeft')
       assert.equal(await current(),1)
@@ -145,9 +170,15 @@ try {
         await page.setViewportSize({width,height})
         await page.locator('.book:not(.double) [data-page="2"]').waitFor()
       }
-      await page.keyboard.press('ArrowLeft')
+      if(width===1440){
+        await page.mouse.move(width*.3,height/2)
+        await page.mouse.down()
+        await page.mouse.move(width*.7,height/2,{steps:5})
+        await page.mouse.up()
+      }else await page.keyboard.press('ArrowLeft')
       await waitRead()
       assert.equal(await current(),1)
+      assert(!await reading.getAttribute('data-writing'))
       const bounds=await reading.boundingBox()
       await page.mouse.move(bounds.x+bounds.width*.8,height/2)
       await page.mouse.down()
@@ -157,6 +188,10 @@ try {
       assert.equal(await current(),1+step)
       for(let n=1+step;n<=6;n+=step){
         assert.equal(await current(),n)
+        if(n===7-step){
+          await page.keyboard.press('Space')
+          assert(!await reading.getAttribute('data-writing'))
+        }
         assert(await reading.locator('article').evaluateAll(els=>els.every(el=>{
           const r=el.getBoundingClientRect()
           return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight &&
@@ -174,9 +209,25 @@ try {
       await ready.waitFor()
       await ready.click()
       await waitRead()
+      assert(!await reading.getAttribute('data-writing'))
       await page.keyboard.press('ArrowRight')
       await page.keyboard.press('r')
       assert(await focused(seal))
+      if(width===390){
+        await page.emulateMedia({reducedMotion:'reduce'})
+        await openWax()
+        await field.fill(fixture)
+        await ready.waitFor()
+        await page.emulateMedia({reducedMotion:'no-preference'})
+        await ready.click()
+        await waitRead()
+        assert(await reading.getAttribute('data-writing'))
+        await page.keyboard.press('r')
+        const count=await page.evaluate(()=>window.ink.length)
+        await page.waitForTimeout(750)
+        assert.equal(await page.evaluate(()=>window.ink.length),count)
+        assert(await focused(seal))
+      }
       if(record){
         const demo=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,
           recordVideo:{dir,size:{width,height}}})
@@ -191,10 +242,12 @@ try {
         await demo.locator('.note').click()
         await demo.locator('[data-stage=reading]').waitFor()
         for(let n=step;n<6;n+=step){
-          await demo.waitForTimeout(1100)
+          await demo.locator('.spread[data-writing]').waitFor({state:'detached',timeout:50000})
+          await demo.waitForTimeout(850)
           await demo.locator('.spread>.right').click()
           await demo.locator('[data-stage=reading]').waitFor()
         }
+        await demo.locator('.spread[data-writing]').waitFor({state:'detached',timeout:50000})
         await demo.waitForTimeout(1600)
         const video=demo.video()
         await demo.close()

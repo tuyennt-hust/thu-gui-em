@@ -1,27 +1,16 @@
 import { gsap } from 'gsap'
 import { pages } from './pages'
 import './book.css'
+import { compose, handwriting } from './ink'
 
 export type BookStage = 'book-opening'|'reading'|'page-turning'|'book-closing'|'letter-ready'
 
-function page(index:number, side:string) {
+function sheet(index:number, side:string) {
   const content=pages[index]
   const el=document.createElement('article')
   el.className='leaf '+side
   el.dataset.page=String(index+1)
-  el.innerHTML='<h2></h2><div class="prose"></div><footer></footer>'
-  el.querySelector('h2')!.textContent=content.heading
-  const prose=el.querySelector('.prose')!
-  for(const text of content.paragraphs) {
-    const p=document.createElement('p')
-    p.textContent=text
-    prose.append(p)
-  }
-  if(content.signature) {
-    const sign=document.createElement('address')
-    sign.textContent=content.signature
-    prose.append(sign)
-  }
+  el.append(compose(content),document.createElement('footer'))
   el.querySelector('footer')!.textContent=String(index+1)
   return el
 }
@@ -46,6 +35,13 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
   book.style.setProperty('--vellum','url('+texture+')')
   const wide=matchMedia('(min-width: 740px) and (min-aspect-ratio: 11/10)')
   const reduced=matchMedia('(prefers-reduced-motion:reduce)')
+  const ink=handwriting(spread,reduced)
+  let blockedUntil=0
+  function page(index:number,side:string){
+    const el=sheet(index,side)
+    if(!ink.hasSeen(index+1))el.classList.add('pending')
+    return el
+  }
   let position=0
   let active:gsap.core.Timeline|undefined
   let mode:BookStage='letter-ready'
@@ -65,6 +61,8 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
   }
   function finish() {
     draw()
+    spread.querySelectorAll('.pending').forEach(el=>el.classList.remove('pending'))
+    ink.start()
     emit('reading')
     spread.focus({preventScroll:true})
   }
@@ -109,6 +107,7 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
   }
   function turn(direction:number) {
     if(mode!=='reading'||(direction>0?next:prev).disabled) return
+    ink.skip()
     const old=first()
     const step=wide.matches?2:1
     position=old+direction*step
@@ -130,6 +129,7 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
   }
   function shut() {
     if(mode!=='reading') return
+    ink.skip()
     emit('book-closing')
     const back=wide.matches?spread.firstElementChild as HTMLElement:cover()
     const wing=hinge(cover(),back)
@@ -156,30 +156,43 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
     const dx=e.clientX-touch.x,dy=e.clientY-touch.y
     touch=undefined
     if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)) turn(dx<0?1:-1)
-    else if(Math.hypot(dx,dy)<10) turn(e.clientX<innerWidth/2?-1:1)
+    else if(Math.hypot(dx,dy)<10 && performance.now()>blockedUntil){
+      if(ink.skip())blockedUntil=performance.now()+320
+      else turn(e.clientX<innerWidth/2?-1:1)
+    }
   }
   function key(e:KeyboardEvent) {
     if(mode!=='reading'||e.repeat||e.altKey||e.ctrlKey||e.metaKey) return
+    if((e.key==='Enter'||e.key===' ')&&e.target===spread&&ink.skip())e.preventDefault()
     if(e.key==='Escape') shut()
     if(e.key==='ArrowRight') turn(1)
     if(e.key==='ArrowLeft') turn(-1)
   }
   function resize(){
-    active?.progress(1)
-    if(mode==='reading') draw()
+    if(mode!=='reading'){
+      active?.progress(1)
+      return
+    }
+    ink.skip()
+    if(book.classList.contains('double')!==wide.matches){
+      draw()
+      spread.querySelectorAll('.pending').forEach(el=>el.classList.remove('pending'))
+      ink.start()
+    }
   }
   prev.onclick=()=>turn(-1)
   next.onclick=()=>turn(1)
   close.onclick=shut
   note.onclick=open
   window.addEventListener('keydown',key)
-  wide.addEventListener('change',resize)
+  window.addEventListener('resize',resize)
   reduced.addEventListener('change',resize)
   return ()=>{
+    ink.dispose()
     active?.kill()
     book.remove()
     window.removeEventListener('keydown',key)
-    wide.removeEventListener('change',resize)
+    window.removeEventListener('resize',resize)
     reduced.removeEventListener('change',resize)
   }
 }

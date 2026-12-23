@@ -1,0 +1,21 @@
+.leaf .prose {
+  position:absolute;inset:13% 9% 12%;margin:0;
+  font:normal 4.92cqw/1.95 "Times New Roman",serif;
+  color:#493027;overflow:auto;scrollbar-width:thin;scrollbar-color:#a77a45 transparent
+}
+.pending .prose {opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  .ink-word.fresh {animation:settle-ink 2s ease-out}
+  @keyframes settle-ink {from{filter:brightness(.82)}to{filter:brightness(1)}}
+}
+.prose p,.prose address {display:flex;flex-wrap:wrap;column-gap:.28em;margin:0}
+.prose p+p,.prose address {margin-top:.52em}
+.prose .salutation {font-size:1.58em;color:#782c37}
+.prose .closing,.prose address {justify-content:flex-end;color:#782c37;font-size:1.24em}
+.ink-word {display:inline-block;height:1.95em;max-width:100%}
+.ink-word svg {display:block;height:1.83em;overflow:visible;fill:currentColor;stroke:currentColor;stroke-width:.35;stroke-linejoin:round}
+.font-word {font:normal 1.12em/1.74 Lettering,"Times New Roman",serif;height:auto;overflow-wrap:anywhere}
+.system-ink .font-word {font:italic .95em/2 "Times New Roman",serif}
+.transcript {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:739px),(max-aspect-ratio:11/10){.leaf .prose{font-size:5.36cqw}}
+@media(max-height:560px){.leaf .prose{font-size:clamp(14px,3.8dvh,19px);inset:8% 8% 11%}}

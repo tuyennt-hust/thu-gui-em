@@ -21,6 +21,11 @@ export default defineConfig({
       const fixture = process.env.TEST_FIXTURE
       server.middlewares.use(artwork)
       server.middlewares.use((req,res,next) => {
+        if(req.url===base+'letterforms'){
+          const file='private/letterforms.json'
+          res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(existsSync(file)?readFileSync(file):'null')
+          return
+        }
         if (req.url !== base + 'check' || req.method !== 'POST') return next()
         let body = ''
         req.on('data', part => { if (body.length <= pinLength) body += part })
