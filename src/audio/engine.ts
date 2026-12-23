@@ -83,13 +83,13 @@ window.addEventListener('letter:stage',event=>{
   const last=previous
   previous=stage
   if(stage==='pin-entry')gesture()
-  if(stage==='idle'||stage==='focusing'||stage==='letter-ready')restore()
+  if(stage==='idle'||stage==='focusing'||stage==='letter-ready'||stage==='farewell')restore()
   if(!engine)return
   const {music,fx}=engine
   switch(stage){
     case 'idle': music.reset();fx.reset();break
     case 'pin-entry': fx.play('touch');void music.prepare('A');break
-    case 'unlocking': music.start();break
+    case 'unlocking': music.reset();music.start();break
     case 'focusing': if(!reduced.matches)fx.play('rustle');break
     case 'unsealing': fx.play('release');break
     case 'opening': if(!reduced.matches)fx.play('flap');break
@@ -99,7 +99,7 @@ window.addEventListener('letter:stage',event=>{
       if(last==='book-opening'&&!reduced.matches)fx.play('rustle')
       if(document.querySelector('.spread>article[data-page="5"]'))music.arrive()
       break
-    case 'book-closing': fx.lift();fx.play('close');music.close();break
+    case 'book-closing': fx.lift();fx.play('close');break
   }
 })
 window.addEventListener('letter:page-turning',event=>{
@@ -114,3 +114,9 @@ for(const event of ['start','pause','complete','skip']){
 window.addEventListener('handwriting:line-start',()=>{
   if(!reduced.matches)engine?.fx.play('pen')
 })
+
+window.addEventListener('letter:book-closing',event=>{
+  const {final}=(event as CustomEvent<{final:boolean}>).detail
+  engine?.music.close(final?12:undefined)
+})
+window.addEventListener('letter:finished',()=>engine?.music.close(2))

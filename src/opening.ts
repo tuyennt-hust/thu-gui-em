@@ -1,8 +1,9 @@
+import {wish,clearFinale} from './finale'
 import { gsap } from 'gsap'
 import './opening.css'
 import { bindBook, type BookStage } from './book'
 
-type Stage = 'idle'|'pin-entry'|'unlocking'|'focusing'|'unsealing'|'opening'|'extracting'|'letter-ready'
+type Stage = 'returning'|'farewell'|'idle'|'pin-entry'|'unlocking'|'focusing'|'unsealing'|'opening'|'extracting'|'letter-ready'
 export function stage(value: Stage|BookStage) {
   document.body.dataset.stage = value
   window.dispatchEvent(new CustomEvent('letter:stage',{detail:value}))
@@ -93,6 +94,8 @@ function artwork(photo:HTMLImageElement) {
 }
 
 export function startOpening(photo:HTMLImageElement, reset:()=>void) {
+  clearFinale()
+  seal.querySelector('span')!.textContent='Chạm để mở thư'
   const {rig,lid,note,clean,stamp,extension} = artwork(photo)
   let disposeBook:(()=>void)|undefined
   const motion = {focus:0,extract:0,center:0}
@@ -149,13 +152,41 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
     .to(note.querySelectorAll('p,small'),{opacity:1,duration:.55,stagger:.1},5.35)
     .call(()=>{
       note.disabled=false
-      disposeBook=bindBook(note,stage)
+      disposeBook=bindBook(note,stage,returnHome)
       stage('letter-ready')
       note.focus({preventScroll:true})
     },[],6)
-  const finish = ()=>{if(reduced.matches) timeline.progress(1)}
-  const replay = (event:KeyboardEvent)=>{
-    if(event.key.toLowerCase()!=='r'||event.ctrlKey||event.metaKey||event.altKey) return
+  let returning:gsap.core.Tween|undefined
+  function returnHome(){
+    stage('returning')
+    note.disabled=true
+    timeline.pause()
+    const cursor={time:6}
+    returning=gsap.to(cursor,{time:.501,duration:4.7,ease:'none',
+      onUpdate:()=>{
+        // Seek only the visual layers. Never replay PIN or opening callbacks.
+        timeline.time(cursor.time,true)
+        layout()
+      },
+      onComplete:()=>{
+        cleanup()
+        document.body.dataset.winter='true'
+        document.body.dataset.phase='closed'
+        stage('farewell')
+        seal.querySelector('span')!.textContent='Đọc lại thư'
+        seal.focus({preventScroll:true})
+        wish(desk,reduced,()=>window.dispatchEvent(new Event('letter:finished')))
+      }})
+    if(reduced.matches)returning.progress(1)
+  }
+  const finish = ()=>{
+    if(reduced.matches){
+      if(returning)returning.progress(1)
+      else timeline.progress(1)
+    }
+  }
+  function cleanup(){
+    returning?.kill()
     timeline.kill()
     disposeBook?.()
     rig.remove()
@@ -168,6 +199,11 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
     window.removeEventListener('resize',layout)
     reduced.removeEventListener('change',finish)
     window.removeEventListener('keydown',replay)
+  }
+  const replay = (event:KeyboardEvent)=>{
+    if(event.key.toLowerCase()!=='r'||event.ctrlKey||event.metaKey||event.altKey) return
+    cleanup()
+    clearFinale()
     reset()
   }
   window.addEventListener('resize',layout)

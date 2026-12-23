@@ -2,6 +2,7 @@ import './style.css'
 import { audioButton, mountControl } from './audio/engine'
 import { entry, validate, type Phase } from './state'
 import { stage, startOpening } from './opening'
+import { clearFinale } from './finale'
 
 const seal = document.querySelector<HTMLButtonElement>('#seal')!
 stage('idle')
@@ -45,11 +46,18 @@ function dismiss() {
   if (dialog.dataset.leaving) return
   request?.abort()
   dialog.close()
-  stage('idle')
+  stage(document.querySelector('.wish')?'farewell':'idle')
   render('closed')
   seal.focus({preventScroll:true})
 }
 close.onclick = () => dismiss()
+if(import.meta.env.DEV)window.addEventListener('keydown',event=>{
+  if(document.body.dataset.stage!=='farewell'||event.key.toLowerCase()!=='r'||
+    event.ctrlKey||event.metaKey||event.altKey)return
+  clearFinale()
+  seal.querySelector('span')!.textContent='Chạm để mở thư'
+  dismiss()
+})
 dialog.oncancel = event => { event.preventDefault(); dismiss() }
 dialog.onkeydown = event => {
   if (event.key !== 'Tab') return

@@ -107,10 +107,10 @@ export function soundtrack(ctx:AudioContext,bus:GainNode){
       selected='B'
       void play().catch(()=>{})
     },
-    close(){
+    close(seconds:number=sound.fadeOut){
       generation++
       playing=false
-      voices.forEach(v=>{if(!v.ended)v.fade(sound.fadeOut,'out')})
+      voices.forEach(v=>{if(!v.ended)v.fade(seconds,'out')})
     },
     reset(){
       generation++

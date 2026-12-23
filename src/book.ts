@@ -1,3 +1,4 @@
+import {ending} from './finale'
 import { gsap } from 'gsap'
 import { pages } from './pages'
 import './book.css'
@@ -15,7 +16,7 @@ function sheet(index:number, side:string) {
   return el
 }
 
-export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
+export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome:()=>void) {
   const book=document.createElement('section')
   book.className='book'
   book.hidden=true
@@ -36,6 +37,11 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
   const wide=matchMedia('(min-width: 740px) and (min-aspect-ratio: 11/10)')
   const reduced=matchMedia('(prefers-reduced-motion:reduce)')
   const ink=handwriting(spread,reduced)
+  const finale=ending(book,close,reduced)
+  function completed(){
+    if(mode==='reading' && next.disabled && !spread.dataset.writing)finale.offer()
+  }
+  window.addEventListener('handwriting:complete',completed)
   let blockedUntil=0
   function page(index:number,side:string){
     const el=sheet(index,side)
@@ -46,10 +52,11 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
   let active:gsap.core.Timeline|undefined
   let mode:BookStage='letter-ready'
   function emit(value:BookStage) {
+    if(value==='page-turning'||value==='book-opening')finale.cancel()
     mode=value
     stage(value)
     if(value!=='reading' && value!=='letter-ready')
-      window.dispatchEvent(new CustomEvent('letter:'+value,{detail:{page:position+1}}))
+      window.dispatchEvent(new CustomEvent('letter:'+value,{detail:{page:position+1,final:next.disabled}}))
   }
   const first=()=>wide.matches ? position-position%2 : position
   function draw() {
@@ -64,6 +71,7 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
     spread.querySelectorAll('.pending').forEach(el=>el.classList.remove('pending'))
     ink.start()
     emit('reading')
+    completed()
     spread.focus({preventScroll:true})
   }
   function play(t:gsap.core.Timeline) {
@@ -130,6 +138,8 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
   function shut() {
     if(mode!=='reading') return
     ink.skip()
+    const last=next.disabled
+    finale.cancel(last)
     emit('book-closing')
     const back=wide.matches?spread.firstElementChild as HTMLElement:cover()
     const wing=hinge(cover(),back)
@@ -137,10 +147,22 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
       book.hidden=true
       spread.replaceChildren()
       note.style.visibility=''
+      if(last)return returnHome()
       emit('letter-ready')
       note.focus({preventScroll:true})
     }})
     t.fromTo(wing,{rotationY:-180},{rotationY:0,duration:1,ease:'power2.inOut'})
+    if(last){
+      // Return the closed cover to the title sheet before reversing the envelope.
+      const target=note.getBoundingClientRect()
+      const x=spread.getBoundingClientRect().right-wing.offsetWidth
+      const y=spread.getBoundingClientRect().top
+      t.set(spread.querySelector('.right'),{visibility:'hidden'})
+        .to(wing,{x:target.x-x,y:target.y+target.height/2-y-wing.offsetHeight/2,
+          scaleX:target.width/wing.offsetWidth,scaleY:target.height/wing.offsetHeight,
+          duration:.72,ease:'power2.inOut'})
+        .to(wing.firstElementChild,{backgroundColor:'#fff',color:'#74291c',duration:.65},1)
+    }
     play(t)
   }
   let touch:{x:number,y:number}|undefined
@@ -175,9 +197,11 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
     }
     ink.skip()
     if(book.classList.contains('double')!==wide.matches){
+      finale.cancel()
       draw()
       spread.querySelectorAll('.pending').forEach(el=>el.classList.remove('pending'))
       ink.start()
+      completed()
     }
   }
   prev.onclick=()=>turn(-1)
@@ -188,6 +212,8 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void) {
   window.addEventListener('resize',resize)
   reduced.addEventListener('change',resize)
   return ()=>{
+    window.removeEventListener('handwriting:complete',completed)
+    finale.cancel()
     ink.dispose()
     active?.kill()
     book.remove()

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync } from 'node:fs'
 import { pinLength } from './src/pin-rule.ts'
 
-const dir = '.handover/phase-05/regression/'
+const dir = '.handover/phase-06/regression/'
 mkdirSync(dir,{recursive:true})
 const fixture = '0' + String(randomInt(1000)).padStart(3,'0')
 process.env.TEST_FIXTURE = fixture
@@ -205,6 +205,13 @@ try {
       await shot('last')
       await page.keyboard.press('ArrowRight')
       assert.equal(await current(),7-step)
+      await page.locator('.thanks').waitFor()
+      assert.equal(await page.locator('.snow i').count(),38)
+      await shot('thanks')
+      // The normal close/reopen path remains available before the last page.
+      await page.keyboard.press('ArrowLeft')
+      await waitRead()
+      assert.equal(await page.locator('.thanks').count(),0)
       await page.keyboard.press('Escape')
       await ready.waitFor()
       await ready.click()

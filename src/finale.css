@@ -1,0 +1,23 @@
+.snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;opacity:0;transition:opacity 1.4s;background:radial-gradient(ellipse at 48% 36%,#ffbe5630,transparent 80%)}
+[data-winter] .snow{opacity:1}
+.snow i{position:absolute;top:-5px;width:3px;height:3px;border-radius:50%;background:#fffae1aa;animation:drift linear infinite paused}
+[data-winter] .snow i{animation-play-state:running}
+@keyframes drift{to{transform:translate(3vw,103dvh)}}
+.thanks{font:normal 1.05em/1.6 Lettering,serif;margin-top:1em;color:#623e2b;animation:soft-in .8s both}
+[data-winter] .book nav button:nth-child(2){animation:soft-in .8s .8s both}
+@keyframes soft-in{from{opacity:0}}
+[data-winter] .desk>.ink{visibility:hidden}
+.wish{position:absolute;left:28%;width:24%;top:50%;transform:translateY(-50%) rotate(-2deg);font:normal 2.05cqw/1.6 Lettering,serif;color:#792331}
+.wish .prose p{justify-content:center;column-gap:.22em;flex-wrap:nowrap;white-space:nowrap}
+.wish .prose p+p{margin-top:0}
+@media(max-aspect-ratio:5/4){
+  [data-winter] .desk{width:min(149dvh,147vw);transform:translate(-50%,-50%)}
+  .wish{font-size:2.4cqw}
+  [data-winter] #seal span{font-size:clamp(12px,3vw,16px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .snow i{display:none}
+  .snow,.thanks,[data-winter] .book nav button:nth-child(2){animation:none;transition:none}
+}
+.wish .prose{font:inherit;margin:0}
+.wish .ink-word{flex:none;max-width:none}
