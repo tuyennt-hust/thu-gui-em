@@ -2,7 +2,7 @@ import {ending} from './finale'
 import { gsap } from 'gsap'
 import { pages } from './pages'
 import './book.css'
-import { compose, handwriting } from './ink'
+import { compose, handwriting, fitPages } from './ink'
 
 export type BookStage = 'book-opening'|'reading'|'page-turning'|'book-closing'|'letter-ready'
 
@@ -11,7 +11,8 @@ function sheet(index:number, side:string) {
   const el=document.createElement('article')
   el.className='leaf '+side
   el.dataset.page=String(index+1)
-  el.append(compose(content),document.createElement('footer'))
+  el.append(compose(content,index+1),document.createElement('footer'))
+  if(index===pages.length-1)el.classList.add('last-page')
   el.querySelector('footer')!.textContent=String(index+1)
   return el
 }
@@ -65,6 +66,7 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome
     spread.replaceChildren(...(wide.matches ? [page(i,'left'),page(i+1,'right')] : [page(i,'right')]))
     prev.disabled=i===0
     next.disabled=i+(wide.matches?2:1)>=pages.length
+    fitPages(spread)
   }
   function finish() {
     draw()
@@ -133,6 +135,7 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome
       .to(wing,{skewY:forward?-2:2,duration:.48,yoyo:true,repeat:1},0)
       .fromTo(wing.children,{filter:'brightness(1)'},{filter:'brightness(.72)',duration:.48,yoyo:true,repeat:1},0)
     if(!wide.matches) t.fromTo(reverse,{opacity:forward?1:0},{opacity:forward?0:1,duration:.32},forward?.64:0)
+    fitPages(spread)
     play(t)
   }
   function shut() {
@@ -202,7 +205,7 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome
       spread.querySelectorAll('.pending').forEach(el=>el.classList.remove('pending'))
       ink.start()
       completed()
-    }
+    }else fitPages(spread)
   }
   prev.onclick=()=>turn(-1)
   next.onclick=()=>turn(1)

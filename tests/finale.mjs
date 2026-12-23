@@ -3,6 +3,7 @@ import {createServer} from 'vite'
 import {randomInt} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
+import {sample} from '../src/pages.ts'
 
 const fixture=String(randomInt(10000)).padStart(4,'0')
 process.env.TEST_FIXTURE=fixture
@@ -46,7 +47,7 @@ try{
     await stage('reading')
   }
   async function lastPage(){
-    for(let i=0;i<(mobile?5:2);i++)await key('ArrowRight')
+    for(let i=mobile?1:2;i<sample.length;i+=mobile?1:2)await key('ArrowRight')
     await p.waitForSelector('.thanks')
     assert.equal(await p.locator('.thanks').textContent(),'Cảm ơn em vì đã đọc đến tận đây.')
     assert.equal(await p.locator('.thanks').count(),1)

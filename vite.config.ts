@@ -14,13 +14,14 @@ const artwork: Connect.NextHandleFunction = (req, res, next) => {
 
 export default defineConfig({
   base,
-  server: {watch:{ignored:['**/.handover/**','**/test-results/**']},
+  server: {watch:{ignored:['**/.handover/**','**/test-results/**','**/private/**']},
     fs:{deny:['.env*','*.{crt,pem}','**/.git/**','**/private/**','**/.reference/**','**/.handover/**','**/test-results/**']}},
   plugins: [{
     name: 'local-preview',
     configurePreviewServer(server) { server.middlewares.use(artwork) },
     configureServer(server) {
       const fixture = process.env.TEST_FIXTURE
+      const allowLetter = fixture===undefined || process.env.LOCAL_LETTER_PREVIEW==='1'
       server.middlewares.use(artwork)
       server.middlewares.use((req,res,next) => {
         const id = req.url===base+'local-audio/A'?'A':req.url===base+'local-audio/B'?'B':null
@@ -48,7 +49,21 @@ export default defineConfig({
         req.on('end', () => {
           const file = 'private/test.pin'
           const pin = fixture ?? (existsSync(file) ? readFileSync(file,'utf8') : '')
-          res.writeHead(!validPin(pin) ? 503 : body === pin ? 204 : 403).end()
+          res.setHeader('Cache-Control','no-store')
+          if(!validPin(pin)||body!==pin){
+            res.writeHead(validPin(pin)?403:503).end()
+            return
+          }
+          // The development-only response is the sole route to local copy.
+          const local=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress??'')
+          if(!allowLetter||!local||req.headers['sec-fetch-site']!=='same-origin'){
+            res.writeHead(204).end()
+            return
+          }
+          void readFile('private/letter.json').then(
+            data=>res.writeHead(200,{'Content-Type':'application/json'}).end(data),
+            ()=>res.writeHead(204).end()
+          )
         })
       })
     }

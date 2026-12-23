@@ -5,7 +5,7 @@ import {mkdirSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {cues} from '../src/audio/config.ts'
 
-const dir='.handover/phase-06/regression/'
+const dir='.handover/phase-07/regression/'
 mkdirSync(dir,{recursive:true})
 const score=readFileSync('tools/score.py','utf8')
 let cursor=0

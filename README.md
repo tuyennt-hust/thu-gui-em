@@ -8,7 +8,13 @@ Activate the title sheet with a tap, click, Enter or Space. Turn pages by tappin
 
 On the last page, a thank-you and snowfall follow the handwriting. Select **Gấp thư lại** or press Escape to fold the book, return the sheet to its envelope and reveal the closing wish. The music fades while the envelope returns and falls silent after the wish. Select **Đọc lại thư** to unlock again. Reduced motion omits the falling snow and shows the wish immediately.
 
-The six Vietnamese samples live in `src/pages.ts`. Keep only non-sensitive examples there because this module ships with the application. Each page has a `paragraphs` array and optional `salutation`, `closing` and `signature` strings. Long pages scroll and warn in development. Split long passages manually. The reader uses a single page in portrait and paired pages on wide displays. The current logical page survives orientation changes.
+The ten public samples live in `src/pages.ts`. Keep only non-sensitive examples there because this module ships with the application. The reader uses one page in portrait and pairs on wide displays. It retains the current logical page across rotation. Long pages fit within a readable size range, then scroll if necessary.
+
+### Local letter
+
+Keep personal copy exclusively in the ignored `private/letter.json` file. Use a UTF-8 JSON array with an even page count. Each object has a nonempty `paragraphs` array of strings and optional `salutation`, `closing` and `signature` strings. Keep the first two paragraphs of page five short for the separate writing beats. Reload and unlock again after editing.
+
+The development server reads this file only after successful local PIN validation on a same-origin loopback request. Missing or malformed data uses the sample. Production never receives the letter. Automated PIN fixtures use the sample unless a local test process explicitly opts in with `LOCAL_LETTER_PREVIEW=1`. Keep that option unset for routine tests. Keep the server on loopback and the ignored handover directory private. The development PIN is a convenience for local review, not a public security boundary.
 
 ## Local setup
 
@@ -36,7 +42,7 @@ The window emits `handwriting:start`, `handwriting:line-start`, `handwriting:pau
 | `npm test` | After building, run desktop and mobile Playwright checks in Chrome using a temporary PIN |
 | `npm run preview` | Preview the build locally at `/thu-gui-em/` |
 
-Vite serves the local photograph separately during development and preview. Canvas layers sample the photograph in memory. The build contains no photograph or personal letter. Tests write screenshots to `.handover/phase-06/regression/`. To record silent Playwright regression videos in PowerShell, run the following after building.
+Vite serves the local photograph separately during development and preview. Canvas layers sample the photograph in memory. The build contains no photograph or personal letter. Tests write screenshots to `.handover/phase-07/regression/`. To record silent Playwright regression videos in PowerShell, run the following after building.
 
 ```powershell
 $env:PLAYWRIGHT_BROWSERS_PATH = "$PWD/node_modules/.pw"

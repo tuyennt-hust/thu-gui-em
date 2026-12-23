@@ -56,7 +56,7 @@ export function wish(desk:HTMLElement,reduced:MediaQueryList,done:()=>void){
   host.className='wish'
   host.setAttribute('role','status')
   const sheet=document.createElement('article')
-  sheet.dataset.page='7'
+  sheet.dataset.page='0'
   sheet.append(compose({paragraphs:['Chúc em có một Giáng sinh','và một năm mới an lành.']}))
   host.append(sheet)
   desk.append(host)

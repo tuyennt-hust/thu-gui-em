@@ -4,8 +4,9 @@ import { randomInt } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync } from 'node:fs'
 import { pinLength } from './src/pin-rule.ts'
+import { sample } from './src/pages.ts'
 
-const dir = '.handover/phase-06/regression/'
+const dir = '.handover/phase-07/regression/'
 mkdirSync(dir,{recursive:true})
 const fixture = '0' + String(randomInt(1000)).padStart(3,'0')
 process.env.TEST_FIXTURE = fixture
@@ -125,6 +126,7 @@ try {
       const waitRead=async()=>reading.waitFor()
       const current=async()=>Number(await reading.locator('article').first().getAttribute('data-page'))
       const step=[844,1366,1440,1920].includes(width)?2:1
+      const total=sample.length
       await page.waitForTimeout(700)
       await shot('closed-book')
       if(width===1440) await page.keyboard.press('Space')
@@ -186,9 +188,9 @@ try {
       await page.mouse.up()
       await waitRead()
       assert.equal(await current(),1+step)
-      for(let n=1+step;n<=6;n+=step){
+      for(let n=1+step;n<=total;n+=step){
         assert.equal(await current(),n)
-        if(n===7-step){
+        if(n===total+1-step){
           await page.keyboard.press('Space')
           assert(!await reading.getAttribute('data-writing'))
         }
@@ -197,15 +199,20 @@ try {
           return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight &&
             el.querySelector('.prose').getBoundingClientRect().bottom<el.querySelector('footer').getBoundingClientRect().top
         })))
-        if(n+step<=6){
+        if(n+step<=total){
           await page.getByRole('button',{name:'Trang sau'}).click()
           await waitRead()
         }
       }
       await shot('last')
       await page.keyboard.press('ArrowRight')
-      assert.equal(await current(),7-step)
+      assert.equal(await current(),total+1-step)
       await page.locator('.thanks').waitFor()
+      assert(await page.locator('.last-page .prose').evaluate(el=>{
+        const signature=el.querySelector('address')
+        return el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1&&
+          (!signature||signature.getBoundingClientRect().bottom<=el.querySelector('.thanks').getBoundingClientRect().top)
+      }))
       assert.equal(await page.locator('.snow i').count(),38)
       await shot('thanks')
       // The normal close/reopen path remains available before the last page.
@@ -248,7 +255,7 @@ try {
         await demo.waitForTimeout(1000)
         await demo.locator('.note').click()
         await demo.locator('[data-stage=reading]').waitFor()
-        for(let n=step;n<6;n+=step){
+        for(let n=step;n<total;n+=step){
           await demo.locator('.spread[data-writing]').waitFor({state:'detached',timeout:50000})
           await demo.waitForTimeout(850)
           await demo.locator('.spread>.right').click()

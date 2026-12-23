@@ -19,3 +19,30 @@
 .transcript {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:739px),(max-aspect-ratio:11/10){.leaf .prose{font-size:5.36cqw}}
 @media(max-height:560px){.leaf .prose{font-size:clamp(14px,3.8dvh,19px);inset:8% 8% 11%}}
+
+.leaf .prose {inset:9% 8% 12%;line-height:1.6;text-wrap:wrap;padding-bottom:3px}
+.leaf .ink-word {height:1.61em}
+.leaf .ink-word svg {height:1.61em}
+.leaf .font-word {line-height:1.45}
+.leaf .prose p+p {margin-top:.39em}
+.leaf .prose .salutation {font-size:1.32em}
+.leaf .prose .emphasis {color:#713c2f;font-size:1.055em}
+.leaf .prose .confession {color:#792331;font-size:1.23em;margin-top:.6em}
+.leaf .prose .echo {font-size:1.09em;margin:.65em 0 .85em}
+.last-page .prose {display:flex;flex-direction:column}
+.last-page .prose>* {flex:none}
+.last-page .prose address {margin-top:auto;padding-top:.5em;font-size:1.15em;justify-content:flex-end}
+.last-page .prose::after {content:"";flex:none;height:2.2em}
+.last-page .thanks {position:absolute;bottom:0;margin:0;line-height:1.65}
+@media(max-height:560px){
+  .book.double:has(.spread) {--width:min(43vw,96dvh)}
+  .book.double .spread {height:81.5dvh}
+  .leaf .prose{inset:7% 6.8% 11%;font-size:clamp(15px,4.6dvh,19px);line-height:1.38}
+  .leaf .ink-word {height:1.46em}
+  .leaf .ink-word svg {height:1.43em}
+  .leaf .prose p+p {margin-top:.22em}
+  .leaf .prose .confession {margin-top:.25em}
+  .leaf .prose .echo {margin-bottom:.32em}
+  .last-page .prose::after {height:1.75em}
+  .last-page .prose address {padding-top:.15em}
+}

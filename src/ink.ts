@@ -74,7 +74,7 @@ function word(text:string, upright:boolean) {
   return svg
 }
 
-export function compose(content:LetterPage) {
+export function compose(content:LetterPage,page=0) {
   const prose=document.createElement('div')
   prose.className='prose'
   function paragraph(value:string|undefined,kind:string){
@@ -101,10 +101,33 @@ export function compose(content:LetterPage) {
     prose.append(p)
   }
   paragraph(content.salutation,'salutation')
-  for(const text of content.paragraphs)paragraph(text,'body-ink')
+  content.paragraphs.forEach((text,i)=>{
+    const emphasized=(page===4&&i===1)||(page===7&&i===content.paragraphs.length-1)
+    const kind=page===5&&i<2?(i===0?'confession':'echo'):emphasized?'emphasis':'body-ink'
+    paragraph(text,kind)
+  })
   paragraph(content.closing,'closing')
   paragraph(content.signature,'signature')
   return prose
+}
+
+// Measure real glyphs at the current aspect ratio. Keep scrolling available for
+// future letters that exceed the readable minimum.
+export function fitPages(root:HTMLElement){
+  for(const el of root.querySelectorAll<HTMLElement>('.leaf .prose')){
+    el.style.fontSize=''
+    const preferred=parseFloat(getComputedStyle(el).fontSize)
+    let lo=Math.min(preferred,innerHeight<560?14:15),hi=preferred
+    const fits=()=>el.scrollHeight<=el.clientHeight&&el.scrollWidth<=el.clientWidth
+    if(fits())continue
+    for(let n=0;n<6;n++){
+      const mid=(lo+hi)/2
+      el.style.fontSize=mid+'px'
+      if(fits())lo=mid
+      else hi=mid
+    }
+    el.style.fontSize=lo+'px'
+  }
 }
 
 function event(name:string,detail:object){
@@ -173,8 +196,15 @@ export function handwriting(spread:HTMLElement,reduced:MediaQueryList){
     if(!fresh.length||reduced.matches)return
     const schedule=fresh.map((line,i)=>{
       for(const el of line.words)el.style.visibility='hidden'
-      const duration=line.kind==='salutation'?2000:line.kind==='closing'?2100:1250+(i*173)%580
-      const gap=i===0?(line.page===1?500:250):line.paragraph?500:200
+      const chars=line.words.reduce((n,w)=>n+(w.querySelector('svg')?.viewBox.baseVal.width??w.textContent!.length*24)/24,0)
+      let duration=Math.min(2000,Math.max(720,450+chars*30))
+      let gap=i===0?(line.page===1?500:250):line.paragraph?520:160
+      if(line.kind==='salutation')duration=2000
+      if(line.kind==='closing')duration=2100
+      if(line.kind==='confession'){gap=1200;duration=2000}
+      if(line.kind==='echo'){gap=1500;duration=1700}
+      if(fresh[i-1]?.kind==='echo')gap=1000
+      if(line.kind==='signature'){gap=1500;duration=2750}
       return {line,duration,gap,paint:writeLine(line)}
     })
     let index=0,started=false,origin=performance.now()
@@ -194,6 +224,11 @@ export function handwriting(spread:HTMLElement,reduced:MediaQueryList){
     spread.dataset.writing='true'
     event('start',{pages})
     function tick(now:number){
+      if(index===schedule.length){
+        if(now-origin>=650/speed)finish?.(false)
+        else frame=requestAnimationFrame(tick)
+        return
+      }
       const {line,duration,gap,paint}=schedule[index]
       const elapsed=(now-origin)*speed-gap
       if(elapsed>=0){
@@ -211,10 +246,10 @@ export function handwriting(spread:HTMLElement,reduced:MediaQueryList){
         }
         paint(Math.min(1,elapsed/duration))
         if(elapsed>=duration){
-          if(++index===schedule.length){finish?.(false);return}
+          if(++index===schedule.length&&line.page!==4){finish?.(false);return}
           started=false
           origin=now
-          event('pause',{duration:schedule[index].gap/speed})
+          event('pause',{duration:(schedule[index]?.gap??650)/speed})
         }
       }
       frame=requestAnimationFrame(tick)

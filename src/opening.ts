@@ -1,4 +1,5 @@
 import {wish,clearFinale} from './finale'
+import {useLetter} from './pages'
 import { gsap } from 'gsap'
 import './opening.css'
 import { bindBook, type BookStage } from './book'
@@ -186,6 +187,7 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
     }
   }
   function cleanup(){
+    useLetter(null)
     returning?.kill()
     timeline.kill()
     disposeBook?.()
