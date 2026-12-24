@@ -1,4 +1,4 @@
-import { pinLength, validPin } from './pin-rule.ts'
+import { pinLength, validPin } from './pin-rule.mjs'
 import { useLetter } from './pages'
 import { installForms } from './ink'
 

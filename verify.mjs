@@ -3,7 +3,7 @@ import { createServer, preview } from 'vite'
 import { randomInt } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync } from 'node:fs'
-import { pinLength } from './src/pin-rule.ts'
+import { pinLength } from './src/pin-rule.mjs'
 import { sample } from './src/pages.ts'
 
 const dir = '.handover/phase-08/regression/'

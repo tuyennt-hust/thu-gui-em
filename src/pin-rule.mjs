@@ -1,4 +1,6 @@
+// @ts-check
 export const pinLength = 4
-export function validPin(value: string) {
+/** @param {string} value */
+export function validPin(value) {
   return value.length === pinLength && /^\d+$/.test(value)
 }

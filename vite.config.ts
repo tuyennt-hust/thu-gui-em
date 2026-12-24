@@ -1,6 +1,6 @@
 import { defineConfig, type Connect } from 'vite'
 import { readFileSync, existsSync } from 'node:fs'
-import { pinLength, validPin } from './src/pin-rule.ts'
+import { pinLength, validPin } from './src/pin-rule.mjs'
 import { tracks, sound } from './src/audio/config.ts'
 import { readFile } from 'node:fs/promises'
 

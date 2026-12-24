@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { emitKeypressEvents } from 'node:readline'
-import { pinLength, validPin } from './src/pin-rule.ts'
+import { pinLength, validPin } from './src/pin-rule.mjs'
 const file = 'private/test.pin'
 if (existsSync(file) && process.argv[2] !== 'reset') process.exit()
 const input = process.stdin

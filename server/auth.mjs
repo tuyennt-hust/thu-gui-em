@@ -1,5 +1,5 @@
 import {createHash,randomBytes,timingSafeEqual,createHmac} from 'node:crypto'
-import {validPin} from '../src/pin-rule.ts'
+import {validPin} from '../src/pin-rule.mjs'
 
 export const randomId=()=>randomBytes(32).toString('base64url')
 export const digest=value=>createHash('sha256').update(value).digest('hex')
