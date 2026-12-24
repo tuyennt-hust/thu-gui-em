@@ -8,19 +8,23 @@ const font=new FontFace('Lettering','url('+import.meta.env.BASE_URL+'fonts/Great
 document.fonts.add(font)
 export const inkReady=font.load().catch(()=>{document.documentElement.classList.add('system-ink')})
 export function installForms(data?:Forms){
+  if(warmup!==undefined)cancelIdleCallback(warmup)
+  warmup=undefined
+  pending.clear()
   forms=data?.stems&&data.accents?data:undefined
   cache.clear()
 }
 
 // A direction-sensitive ribbon follows the centre line. Revealing a prefix
 // keeps the original pressure even where the pen crosses its own path.
-function sample(d:string) {
+function* sample(d:string) {
   const path=document.createElementNS(ns,'path')
   path.setAttribute('d',d)
   const length=path.getTotalLength()
   const steps=Math.max(2,Math.ceil(length))
   const left:string[]=[],right:string[]=[]
   for(let i=0;i<=steps;i++){
+    if(i)yield
     const t=i*length/steps
     const a=path.getPointAtLength(Math.max(0,t-1))
     const b=path.getPointAtLength(Math.min(length,t+1))
@@ -32,21 +36,79 @@ function sample(d:string) {
       ;(side<0?left:right).push((p.x+dy*r).toFixed(2)+' '+(p.y-dx*r).toFixed(2))
     }
   }
+  const full='M'+left.concat(right.slice().reverse()).join('L')+'Z'
   return {length,shape:(fraction:number)=>{
+    if(fraction===1)return full
     const n=Math.ceil(steps*fraction)+1
     return 'M'+left.slice(0,n).concat(right.slice(0,n).reverse()).join('L')+'Z'
   }}
 }
-const cache=new Map<string,ReturnType<typeof sample>>()
-const ribbons=new WeakMap<SVGPathElement,ReturnType<typeof sample>>()
+type Pen={length:number,shape:(fraction:number)=>string}
+const cache=new Map<string,Pen>()
+const ribbons=new WeakMap<SVGPathElement,Pen>()
+let warmup:number|undefined
+
+// Share the exact same sampler between idle work and synchronous demand.
+// A tap can take over a partly sampled stroke without waiting for another idle slot.
+const pending=new Map<string,ReturnType<typeof sample>>()
+function advance(d:string){
+  let job=pending.get(d)
+  if(!job){job=sample(d);pending.set(d,job)}
+  const result=job.next()
+  if(result.done){
+    cache.set(d,result.value)
+    pending.delete(d)
+  }
+}
+export function prepareInk(pages:LetterPage[]){
+  if(!forms||!window.requestIdleCallback)return
+  const strokes=new Set<string>()
+  for(const page of pages){
+    for(const text of [page.salutation,...page.paragraphs,page.signature]){
+      for(const ch of text?.normalize('NFD')??''){
+        const lines=forms.stems[ch]?.[1]??forms.accents[ch]
+        if(lines)for(const part of lines.split('M').slice(1))strokes.add('M'+part)
+      }
+    }
+  }
+  const queue=[...strokes]
+  const budget=3
+  let i=0,points=0,spent=0
+  let waiting=false,ready=false
+  function work(deadline:IdleDeadline){
+    const start=performance.now()
+    const previous=points
+    while(i<queue.length && deadline.timeRemaining()>1 && performance.now()-start<budget){
+      if(cache.has(queue[i]))i++
+      else{
+        advance(queue[i])
+        points++
+      }
+    }
+    if(points>previous)spent+=performance.now()-start
+    // Even one SVG sample can overrun an idle slot on a busy device.
+    // Defer expensive work until the envelope has stopped moving.
+    if(!ready&&points>=96&&spent>points*budget){
+      warmup=undefined
+      waiting=true
+      return
+    }
+    warmup=i<queue.length?requestIdleCallback(work):undefined
+  }
+  warmup=requestIdleCallback(work)
+  return ()=>{
+    ready=true
+    if(waiting)warmup=requestIdleCallback(work)
+  }
+}
 function word(text:string, upright:boolean) {
   if(!forms)return
   const svg=document.createElementNS(ns,'svg')
   svg.setAttribute('preserveAspectRatio','none')
   let x=0
   function stroke(d:string,cx=0,cy=0){
-    let pen=cache.get(d)
-    if(!pen){pen=sample(d);cache.set(d,pen)}
+    while(!cache.has(d))advance(d)
+    const pen=cache.get(d)!
     const path=document.createElementNS(ns,'path')
     path.setAttribute('transform','translate('+x+' 0) skewX('+(upright?0:-6)+') translate('+cx+' '+cy+')')
     path.setAttribute('d',pen.shape(1))
@@ -143,9 +205,10 @@ function measure(article:HTMLElement){
   for(const paragraph of prose.children){
     let top=-1
     for(const span of paragraph.querySelectorAll<HTMLElement>('.ink-word')){
-      if(top!==span.offsetTop){
+      const y=span.offsetTop
+      if(top!==y){
         lines.push({words:[],kind:paragraph.className,page,paragraph:top===-1})
-        top=span.offsetTop
+        top=y
       }
       lines.at(-1)!.words.push(span)
     }
@@ -159,9 +222,11 @@ function writeLine(line:Line){
     const paths=[...el.querySelectorAll('path')]
     return paths.length?paths.map(path=>{
       const pen=ribbons.get(path)!
+      let partial=false
       return {weight:pen.length+7,paint:(f:number)=>{
         path.style.visibility='visible'
-        path.setAttribute('d',pen.shape(f))
+        if(f<1||partial)path.setAttribute('d',pen.shape(f))
+        partial=f<1
       }}
     }):[{weight:el.textContent!.length*68,paint:(f:number)=>{
       el.style.visibility='visible'
@@ -186,10 +251,15 @@ export function handwriting(spread:HTMLElement,reduced:MediaQueryList){
   const seen=new Set<number>()
   let finish:((skip:boolean)=>void)|undefined
   let frame=0
+  let resume:(()=>void)|undefined
+  function visibility(){
+    if(document.hidden)cancelAnimationFrame(frame)
+    resume?.()
+  }
+  document.addEventListener('visibilitychange',visibility)
   function start(){
     const articles=[...spread.querySelectorAll<HTMLElement>('article')]
-    const lines=articles.flatMap(a=>measure(a))
-    const fresh=lines.filter(l=>!seen.has(l.page))
+    const fresh=articles.filter(a=>!seen.has(Number(a.dataset.page))).flatMap(measure)
     const pages=articles.map(a=>Number(a.dataset.page))
     for(const page of pages)seen.add(page)
     if(!fresh.length||reduced.matches)return
@@ -207,13 +277,23 @@ export function handwriting(spread:HTMLElement,reduced:MediaQueryList){
       return {line,duration,gap,paint:writeLine(line)}
     })
     let index=0,started=false,origin=performance.now()
+    let hiddenAt:number|undefined
+    resume=()=>{
+      if(document.hidden)hiddenAt=performance.now()
+      else if(hiddenAt!==undefined){
+        origin+=performance.now()-hiddenAt
+        hiddenAt=undefined
+        frame=requestAnimationFrame(tick)
+      }
+    }
     finish=(skip)=>{
       cancelAnimationFrame(frame)
       finish=undefined
+      resume=undefined
       if(skip){
         for(const task of schedule.slice(index)){
           for(const w of task.line.words)w.style.visibility='visible'
-          task.paint(1)
+          if(started&&task===schedule[index])task.paint(1)
         }
         event('skip',{pages})
       }
@@ -253,8 +333,9 @@ export function handwriting(spread:HTMLElement,reduced:MediaQueryList){
       }
       frame=requestAnimationFrame(tick)
     }
-    frame=requestAnimationFrame(tick)
+    if(document.hidden)resume()
+    else frame=requestAnimationFrame(tick)
   }
   return {start,hasSeen:(page:number)=>seen.has(page),skip:()=>{if(!finish)return false;finish(true);return true},
-    dispose:()=>{cancelAnimationFrame(frame);finish=undefined}}
+    dispose:()=>{document.removeEventListener('visibilitychange',visibility);cancelAnimationFrame(frame);finish=resume=undefined}}
 }

@@ -1,6 +1,6 @@
 import {wish,clearFinale} from './finale'
-import {useLetter} from './pages'
-import {installForms} from './ink'
+import {pages,useLetter} from './pages'
+import {installForms,prepareInk} from './ink'
 import { gsap } from 'gsap'
 import './opening.css'
 import { bindBook, type BookStage } from './book'
@@ -95,29 +95,61 @@ function artwork(photo:HTMLImageElement) {
   return {rig,lid,note,clean:clean.canvas,stamp:stamp.canvas,extension:extension.canvas}
 }
 
+// The farewell stays mounted until replay. Its callback must not capture
+// this run's envelope canvases, book or timeline.
+function finishLetter(){
+  installForms()
+  window.dispatchEvent(new Event('letter:finished'))
+}
+
 export function startOpening(photo:HTMLImageElement, reset:()=>void) {
   clearFinale()
   seal.querySelector('span')!.textContent='Chạm để mở thư'
   const {rig,lid,note,clean,stamp,extension} = artwork(photo)
+  // Encode the original paper surface off the transition boundary. Reduced
+  // motion can reach the book immediately, so keep the synchronous fallback.
+  const paper=note.querySelector('canvas')!
+  let texture:string|undefined
+  if(!reduced.matches)paper.toBlob(blob=>{
+    if(!blob||!note.isConnected)return
+    const reader=new FileReader()
+    reader.onload=()=>{texture=reader.result as string}
+    reader.readAsDataURL(blob)
+  },'image/webp',.9)
   let disposeBook:(()=>void)|undefined
   const motion = {focus:0,extract:0,center:0}
-  function layout() {
+  const keys = ['a','b','c','d','e','f'] as const
+  function measure(){
     const box = desk.getBoundingClientRect()
-    const {focus:f,extract:e,center:c} = motion
     const w=main.clientWidth, h=main.clientHeight
     const scale=box.width/1281
     // Reserve room above the hinge for the fully extracted, tilted sheet.
     const zoom=Math.min(w/510,h/700)
-    // Delay enlargement until the lifted sheet is clear of the viewport edge.
-    const size=gsap.utils.interpolate(zoom,Math.min(w/460,h/340),c*c)
     const start = new DOMMatrix().translate(box.x,box.y).scale(scale).multiply(pose)
+    return {w,h,start,zoom,limit:Math.min(w/460,h/340)}
+  }
+  let geometry=measure()
+  let focus=-1,extract=-1,center=-1
+  function resize(){
+    geometry=measure()
+    focus=-1
+    layout()
+  }
+  function layout() {
+    const {focus:f,extract:e,center:c} = motion
+    if(f===focus&&e===extract&&c===center)return
+    focus=f
+    extract=e
+    center=c
+    const {w,h,start,zoom,limit}=geometry
+    // Delay enlargement until the lifted sheet is clear of the viewport edge.
+    const size=gsap.utils.interpolate(zoom,limit,c*c)
     const end = new DOMMatrix().translate(w/2,h/2 + size*(59+82*e))
       .rotate(-3).scale(size).translate(-wax.x,-wax.y)
-    const keys = ['a','b','c','d','e','f'] as const
     const matrix = new DOMMatrix(keys.map(k=>gsap.utils.interpolate(start[k],end[k],f)))
     rig.style.transform = matrix.toString()
     // Keep the sheet in pocket coordinates until its lower edge clears the lip.
-    const local = matrix.inverse().transformPoint({x:w/2,y:h/2})
+    const local = c ? matrix.inverse().transformPoint({x:w/2,y:h/2}) : {x:0,y:0}
     note.style.transform = 'translate('+c*(local.x-217)+'px,'+
       ((1-c)*-295*e+c*(local.y-145))+'px) rotate('+3*c+'deg)'
   }
@@ -129,6 +161,7 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
   dialog.dataset.leaving='true'
   closeControls(true)
   stage('unlocking')
+  const resumeInk=prepareInk(pages)
   layout()
   timeline.to(dialog,{opacity:0,duration:.45},0)
     .to(seal,{opacity:0,duration:.35},0)
@@ -154,8 +187,9 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
     .to(note.querySelectorAll('p,small'),{opacity:1,duration:.55,stagger:.1},5.35)
     .call(()=>{
       note.disabled=false
-      disposeBook=bindBook(note,stage,returnHome)
+      disposeBook=bindBook(note,stage,returnHome,texture??paper.toDataURL('image/webp',.9))
       stage('letter-ready')
+      resumeInk?.()
       note.focus({preventScroll:true})
     },[],6)
   let returning:gsap.core.Tween|undefined
@@ -177,10 +211,7 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
         stage('farewell')
         seal.querySelector('span')!.textContent='Đọc lại thư'
         seal.focus({preventScroll:true})
-        wish(desk,reduced,()=>{
-          installForms()
-          window.dispatchEvent(new Event('letter:finished'))
-        })
+        wish(desk,reduced,finishLetter)
       }})
     if(reduced.matches)returning.progress(1)
   }
@@ -202,7 +233,8 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
     delete dialog.dataset.leaving
     closeControls(false)
     seal.disabled=false
-    window.removeEventListener('resize',layout)
+    observer.disconnect()
+    window.removeEventListener('resize',resize)
     reduced.removeEventListener('change',finish)
     window.removeEventListener('keydown',replay)
   }
@@ -213,7 +245,10 @@ export function startOpening(photo:HTMLImageElement, reset:()=>void) {
     clearFinale()
     reset()
   }
-  window.addEventListener('resize',layout)
+  const observer=new ResizeObserver(resize)
+  observer.observe(main)
+  observer.observe(desk)
+  window.addEventListener('resize',resize)
   reduced.addEventListener('change',finish)
   if(import.meta.env.DEV) window.addEventListener('keydown',replay)
   timeline.play()

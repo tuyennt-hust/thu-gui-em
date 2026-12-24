@@ -17,7 +17,7 @@ function sheet(index:number, side:string) {
   return el
 }
 
-export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome:()=>void) {
+export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome:()=>void, texture:string) {
   const book=document.createElement('section')
   book.className='book'
   book.hidden=true
@@ -33,7 +33,6 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome
   const [prev,close,next]=book.querySelectorAll('button')
   spread.tabIndex=-1
   spread.setAttribute('aria-live','polite')
-  const texture=note.querySelector('canvas')!.toDataURL('image/webp',.9)
   book.style.setProperty('--vellum','url('+texture+')')
   const wide=matchMedia('(min-width: 740px) and (min-aspect-ratio: 11/10)')
   const reduced=matchMedia('(prefers-reduced-motion:reduce)')
@@ -60,16 +59,25 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome
       window.dispatchEvent(new CustomEvent('letter:'+value,{detail:{page:position+1,final:next.disabled}}))
   }
   const first=()=>wide.matches ? position-position%2 : position
+  function navigation(i:number){
+    prev.disabled=i===0
+    next.disabled=i+(wide.matches?2:1)>=pages.length
+  }
   function draw() {
     const i=first()
     book.classList.toggle('double',wide.matches)
     spread.replaceChildren(...(wide.matches ? [page(i,'left'),page(i+1,'right')] : [page(i,'right')]))
-    prev.disabled=i===0
-    next.disabled=i+(wide.matches?2:1)>=pages.length
+    navigation(i)
     fitPages(spread)
   }
   function finish() {
-    draw()
+    active=undefined
+    // A single forward turn already has the fitted destination under the wing.
+    const leaf=spread.firstElementChild as HTMLElement
+    if(!wide.matches&&!book.classList.contains('double')&&leaf.dataset.page===String(position+1)){
+      spread.querySelector('.wing')?.remove()
+      navigation(position)
+    }else draw()
     spread.querySelectorAll('.pending').forEach(el=>el.classList.remove('pending'))
     ink.start()
     emit('reading')
@@ -78,7 +86,8 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome
   }
   function play(t:gsap.core.Timeline) {
     active=t
-    if(reduced.matches) t.progress(1)
+    // A paused timeline has zero timeScale, so GSAP won't auto-remove it.
+    if(reduced.matches) t.progress(1).kill()
     else t.play()
   }
   function hinge(front:HTMLElement,back:HTMLElement) {
@@ -127,9 +136,18 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome
     const right=left+step
     const reverse=wide.matches ? page(right,'left') :
       Object.assign(document.createElement('div'),{className:'leaf'})
-    const wing=hinge(page(left+step-1,'right'),reverse)
-    if(wide.matches && !forward) spread.children[0].replaceWith(page(left,'left'))
-    else spread.children[step-1].replaceWith(page(right+step-1,'right'))
+    let front:HTMLElement
+    if(!wide.matches){
+      const current=spread.firstElementChild as HTMLElement
+      for(const word of current.querySelectorAll('.fresh'))word.classList.remove('fresh')
+      front=forward?current:page(left,'right')
+      if(forward)current.replaceWith(page(right,'right'))
+    }else{
+      front=page(left+step-1,'right')
+      if(!forward)spread.children[0].replaceWith(page(left,'left'))
+      else spread.children[step-1].replaceWith(page(right+step-1,'right'))
+    }
+    const wing=hinge(front,reverse)
     const t=gsap.timeline({paused:true,onComplete:finish})
     t.fromTo(wing,{rotationY:forward?0:-180},{rotationY:forward?-180:0,duration:.96,ease:'power2.inOut'})
       .to(wing,{skewY:forward?-2:2,duration:.48,yoyo:true,repeat:1},0)
@@ -147,6 +165,7 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome
     const back=wide.matches?spread.firstElementChild as HTMLElement:cover()
     const wing=hinge(cover(),back)
     const t=gsap.timeline({paused:true,onComplete:()=>{
+      active=undefined
       book.hidden=true
       spread.replaceChildren()
       note.style.visibility=''
@@ -196,6 +215,7 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome
   function resize(){
     if(mode!=='reading'){
       active?.progress(1)
+      if(book.querySelector('.spread>article'))fitPages(spread)
       return
     }
     ink.skip()
@@ -219,6 +239,7 @@ export function bindBook(note:HTMLElement, stage:(s:BookStage)=>void, returnHome
     finale.cancel()
     ink.dispose()
     active?.kill()
+    note.onclick=null
     book.remove()
     window.removeEventListener('keydown',key)
     window.removeEventListener('resize',resize)
