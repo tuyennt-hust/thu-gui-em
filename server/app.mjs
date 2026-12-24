@@ -31,7 +31,7 @@ async function input(req){
   return Buffer.concat(chunks).toString('utf8')
 }
 
-export function application({env,store,files,dist='dist'}){
+export function application({env,store,files,dist='dist',ingress=direct}){
   const origin=env.LETTER_ORIGIN
   const url=new URL(origin)
   if(!files||origin!==url.origin||url.protocol!=='https:')throw Error('Invalid origin')
@@ -45,15 +45,21 @@ export function application({env,store,files,dist='dist'}){
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')
     res.setHeader('Strict-Transport-Security','max-age=31536000')
     try{
-      if(!req.socket.encrypted||req.headers.host!==url.host||!req.url.startsWith(base))return deny()
-      const route=req.url.slice(base.length)
+      if(req.headers.host!==url.host)return deny()
+      const connection=ingress(req)
+      if(!connection)return deny()
+      const {route,address}=connection
+      const session={
+        cookies:req.headers.cookie,address,
+        issue:value=>res.setHeader('Set-Cookie',value)
+      }
       if(req.method==='POST'){
         if(req.headers.origin!==origin||req.headers['sec-fetch-site']!=='same-origin')return deny()
         const body=await input(req)
         if(body===null)return deny()
-        if(route==='api/invite'&&await auth.exchange(req,res,body))return res.writeHead(204).end()
-        if(route==='api/unlock'&&await auth.unlock(req,res,body))return res.writeHead(204).end()
-        if(route==='api/letter'&&await auth.consume(req,res)){
+        if(route==='api/invite'&&await auth.exchange(session,body))return res.writeHead(204).end()
+        if(route==='api/unlock'&&await auth.unlock(session,body))return res.writeHead(204).end()
+        if(route==='api/letter'&&await auth.consume(session)){
           const content=JSON.stringify(await files.letter())
           return res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'}).end(content)
         }
@@ -61,7 +67,7 @@ export function application({env,store,files,dist='dist'}){
       }
       if(req.method!=='GET')return deny()
       if(route==='desk.webp'){
-        if(!await auth.admitted(req))return deny()
+        if(!await auth.admitted(session))return deny()
         const image=await files.desk()
         return res.writeHead(200,{'Content-Type':'image/webp'}).end(image)
       }
@@ -78,4 +84,9 @@ export function application({env,store,files,dist='dist'}){
       res.end()
     }
   }
+}
+
+function direct(req){
+  if(req.socket.encrypted&&req.url.startsWith(base))
+    return {route:req.url.slice(base.length),address:req.socket.remoteAddress}
 }

@@ -65,6 +65,12 @@ Static preview stays locked. Use Node 24 with native HTTPS and a dedicated origi
 
 The link authorizes the desk for 24 hours after exchange. Each reading requires PIN validation and consumes a short-lived grant. The link remains reusable until rotation. Keep private mounts and runtime credentials out of build jobs, Vite variables, snapshots and upload contexts.
 
+## Cloud compatibility
+
+The optional Vercel Node 24 adapter uses the same authentication and delivery rules as the HTTPS server. Run `npm run build:cloud`, `npm run test:release` and `npm run test:cloud` locally. The cloud build creates an allowlisted static tree under `cloud-output/thu-gui-em/`. Use a clean checkout when asset names change. Git-triggered Vercel deployments are disabled in `vercel.json`.
+
+Use only direct Vercel ingress on a dedicated production hostname, with system environment variables enabled and no proxy in front. Configure the same origin, PIN, session key, invitation digest and Redis credentials as above. Replace file mounts and TLS settings with an independent `ASSET_KEY`. A local transfer utility encrypts two private objects using AES-256-GCM before storage in dedicated Redis. Keep keys, credentials, source files and invitation links outside release archives. Never run a transfer or deployment without owner approval and asset clearance. Hosted behavior still requires verification with synthetic data.
+
 ## Sound
 
 The speaker or seal activates Web Audio and loads the effects bank. The seal prepares First Snow. Unlocking starts it and prepares Unspoken Words for the first settled view of page 5. Muting preserves playback position and stores only a boolean preference. The original renders in `public/audio/` work offline from the local server. To regenerate them, run `python tools/score.py path/to/ffmpeg` with NumPy and SciPy installed.

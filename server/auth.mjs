@@ -10,7 +10,7 @@ const session='__Host-letter-session'
 const cookie=(name,id,ttl)=>name+'='+id+'; Max-Age='+ttl+'; Path=/; HttpOnly; Secure; SameSite=Strict'
 
 function readCookie(req,name){
-  const pair=req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))
+  const pair=req.cookies?.split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))
   return pair?.slice(name.length+1)
 }
 
@@ -29,31 +29,31 @@ export function authentication(env,store){
   }
   return {
     admitted,
-    async exchange(req,res,token){
+    async exchange(req,token){
       const valid=validId(token)&&equal(digest(token),hash)
-      const source=opaque('exchange:'+req.socket.remoteAddress)
+      const source=opaque('exchange:'+req.address)
       if(!await store.allow(source,valid,30,200)||!valid)return false
       const id=randomId()
       await store.put(inviteKey(id),'1',86400)
-      res.setHeader('Set-Cookie',[cookie(invite,id,86400),cookie(session,'',0)])
+      req.issue([cookie(invite,id,86400),cookie(session,'',0)])
       return true
     },
-    async unlock(req,res,entered){
+    async unlock(req,entered){
       const id=await admitted(req)
       if(!id)return false
       const valid=validPin(entered)&&equal(entered,pin)
       if(!await store.allow(namespace,valid,5,12)||!valid)return false
       const sid=randomId()
       await store.put(sessionKey(sid),opaque('bind:'+id),120)
-      res.setHeader('Set-Cookie',cookie(session,sid,120))
+      req.issue(cookie(session,sid,120))
       return true
     },
-    async consume(req,res){
+    async consume(req){
       const sid=readCookie(req,session)
       if(!validId(sid))return false
       const id=await admitted(req)
       if(!id)return false
-      res.setHeader('Set-Cookie',cookie(session,'',0))
+      req.issue(cookie(session,'',0))
       // Consume exactly once even if several functions race.
       return await store.take(sessionKey(sid))===opaque('bind:'+id)
     }

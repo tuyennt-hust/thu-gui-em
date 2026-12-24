@@ -1,4 +1,11 @@
 private/
+cloud-output/
+secrets/
+credentials*
+.npmrc
+letter-content/
+*.webp
+*.p12
 .reference/
 .handover/
 .env*

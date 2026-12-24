@@ -9,6 +9,8 @@
   "type": "module",
   "scripts": {
     "start": "node server/start.mjs",
+    "build:cloud": "npm run build && node server/cloud-build.mjs",
+    "test:cloud": "node --test tests/cloud.mjs",
     "invite": "node server/invite.mjs",
     "test:release": "node --test tests/release.mjs",
     "dev": "node pin.mjs && vite",

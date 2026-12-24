@@ -1,4 +1,6 @@
 .reference/
+.vercel/
+cloud-output/
 private/
 .env*
 node_modules/

@@ -34,7 +34,14 @@ export function redisStore(env){
     async put(key,value,ttl){
       if(await command('SET',key,value,'EX',ttl)!=='OK')throw Error('Storage unavailable')
     },
-    get:key=>command('GET',key),
+    // Use the write-capable script path for admission immediately after SET.
+    get:key=>key.startsWith('invite:')
+      ? command('EVAL',"return redis.call('GET',KEYS[1])",1,key)
+      : command('GET',key),
+    async publish(key,value){
+      if(!key.startsWith('assets:')||await command('SET',key,value,'NX')!=='OK')
+        throw Error('Cannot create asset')
+    },
     take:key=>command('GETDEL',key)
   }
 }
